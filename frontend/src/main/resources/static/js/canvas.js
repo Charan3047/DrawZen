@@ -9,8 +9,8 @@
  *  - text, note                    -> { id, type, color, width, opacity, x, y, w, h, text, fontSize, fill? }
  */
 
-import { request, startRoom, uid } from "./collaboration.js";
-import { paintObject, bounds, hit } from "./render.js";
+import { request, startRoom, uid } from "./collaboration.js?v=ink2";
+import { paintObject, bounds, hit, automatic, displayColor, darkSurface, fitText } from "./render.js?v=ink2";
 import { openDialog } from "./ui.js";
 
 const byId = (id) => document.getElementById(id);
@@ -25,6 +25,7 @@ overlay.setAttribute("aria-hidden","true");
 canvas.after(overlay);
 const inkLayer = overlay.getContext("2d");
 let painted = null;
+let previewCache = null;
 
 let editable = room.dataset.editable === "true";
 let revision = Number(room.dataset.revision);
@@ -54,10 +55,14 @@ let selectedIds = new Set();
 let spaceHeld = false;
 let editingId = null;
 
-function currentInk() {
-  if (inkMode === "auto") return isDark() ? "#F2F3F7" : "#1E2028";
-  return inkMode;
+const sizes = { text: 22, note: 18 };
+const isText = obj => obj?.type === "text" || obj?.type === "note";
+function inkSettings() {
+  const autoInk = inkMode === "auto";
+  return { autoInk, color: autoInk ? "#1E2028" : inkMode };
 }
+
+
 
 /** Trims a tiny reversal hook at the end of a freehand stroke on pointer release. */
 function trimStrokeHook(points) {
@@ -224,7 +229,7 @@ function changed() {
 
 function queuePatch() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushPatchQueue, 90);
+  saveTimer = setTimeout(flushPatchQueue, 35);
 }
 
 // Diff immutable objects against the last confirmed drawing. Coalesce quick
@@ -275,6 +280,7 @@ function resizeCanvas() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(viewW * dpr);
   canvas.height = Math.round(viewH * dpr);
+  previewCache = null;
   overlay.width = canvas.width;
   overlay.height = canvas.height;
   painted = null;
@@ -366,29 +372,60 @@ function syncStageBackground() {
   stage.style.backgroundPosition = `${ox}px ${oy}px`;
 }
 
+// The temporary ink layer holds just the current gesture. Composite opacity once
+// so overlapping preview segments never darken a translucent highlighter.
+function renderPreview(key, scale, dpr, dark) {
+  const obj = gesture?.preview;
+  const drawing = gesture?.mode === "draw";
+  const extend = drawing && previewCache?.object === obj && previewCache.key === key;
+  if (!extend && previewCache) {
+    inkLayer.resetTransform();
+    inkLayer.clearRect(0, 0, overlay.width, overlay.height);
+    previewCache = null;
+    overlay.style.opacity = "";
+  }
+  if (!obj) return;
+  inkLayer.setTransform(scale, 0, 0, scale, cam.x*dpr, cam.y*dpr);
+  if (drawing) {
+    const start = previewCache?.count || 0;
+    if (start === obj.points.length) return;
+    if (!start) overlay.style.opacity = String(obj.opacity ?? 1);
+    // Join to the last visible point. The final pass uses the original smooth path.
+    const points = obj.points.slice(Math.max(0, start - 1));
+    paintObject(inkLayer, { ...obj, type: "pen", opacity: 1, points }, dark, images);
+  } else {
+    paintObject(inkLayer, obj, dark, images);
+  }
+  previewCache = { object: obj, key, count: obj.points?.length || 0 };
+}
+
 // --- Main render ---
 function render() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const dark = isDark();
-  const key = [cam.x,cam.y,cam.zoom,dark,editingId,...selectedIds].join("/");
+  const dark = darkSurface(effectiveCanvasBg());
+  const key = [cam.x,cam.y,cam.zoom,dpr,dark,editingId,...selectedIds].join("/");
   const scale = cam.zoom * dpr;
-  inkLayer.resetTransform();
-  inkLayer.clearRect(0,0,overlay.width,overlay.height);
-  if (gesture?.preview) {
-    inkLayer.setTransform(scale,0,0,scale,cam.x*dpr,cam.y*dpr);
-    paintObject(inkLayer,gesture.preview,dark,images);
-  }
-  if (painted?.state === state && painted.key === key && gesture?.mode !== "marquee") {
+  renderPreview(key, scale, dpr, dark);
+  const sameView = painted?.key === key && gesture?.mode !== "marquee";
+  if (sameView && painted.state === state) {
     updateEmptyHint();
     return;
   }
+  // Objects are immutable. Reuse their pixels only for a strict append.
+  const old = painted?.state.objects;
+  const append = sameView && !editingId && !selectedIds.size &&
+    painted.state.background === state.background && old.length < state.objects.length &&
+    old.every((obj, i) => obj === state.objects[i]);
   painted = gesture?.mode === "marquee" ? null : { state, key };
-  syncStageBackground();
-  ctx.resetTransform();
-  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if (!append) {
+    syncStageBackground();
+    ctx.resetTransform();
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
   ctx.save();
   ctx.setTransform(scale,0,0,scale,cam.x*dpr,cam.y*dpr);
-  for (const obj of state.objects) {
+  for (let i = append ? old.length : 0; i < state.objects.length; i++) {
+    const obj = state.objects[i];
     if (obj.id !== editingId) paintObject(ctx, obj, dark, images);
   }
 
@@ -458,7 +495,8 @@ function render() {
 function updateEmptyHint() {
   const hint = byId("emptyHint");
   if (!hint) return;
-  hint.hidden = state.objects.length > 0 || !editable || Boolean(gesture?.preview);
+  const hide = state.objects.length > 0 || !editable || Boolean(gesture?.preview);
+  if (hint.hidden !== hide) hint.hidden = hide;
 }
 
 function updateMiniToolbar() {
@@ -470,14 +508,20 @@ function updateMiniToolbar() {
     return;
   }
   const topCenter = worldToScreen({ x: b.x + b.w / 2, y: b.y });
-  const x = Math.max(96, Math.min(viewW - 96, topCenter.x));
+  const one = primarySelected();
+  const margin = isText(one) ? Math.min(viewW / 2, 150) : 96;
+  const x = Math.max(margin, Math.min(viewW - margin, topCenter.x));
   const y = Math.max(58, topCenter.y - 16);
   bar.style.left = `${x}px`;
   bar.style.top = `${y}px`;
   bar.hidden = false;
-  const one = primarySelected();
+  byId("miniAuto").setAttribute("aria-pressed", String(!!one && automatic(one)));
+  byId("miniSizeGroup").hidden = !isText(one) || !!one.locked;
+  if (isText(one) && document.activeElement !== byId("miniSize")) {
+    byId("miniSize").value = one.fontSize || sizes[one.type];
+  }
   const miniColor = byId("miniColor");
-  if (miniColor && one?.color) miniColor.value = one.color;
+  if (miniColor && one?.color) miniColor.value = displayColor(one, darkSurface(effectiveCanvasBg()));
   const lockBtn = byId("miniLock");
   if (lockBtn) lockBtn.title = one?.locked ? "Unlock" : "Lock / Unlock";
 }
@@ -496,6 +540,13 @@ function updateControls() {
   if (props) {
     const show = editable && propsOpen && (propTools.has(activeTool) || selectedIds.size > 0);
     props.hidden = !show;
+  }
+
+  const textTool = activeTool === "text" || activeTool === "note";
+  byId("fontGroup").hidden = !textTool;
+  byId("widthGroup").hidden = textTool;
+  if (textTool && document.activeElement !== byId("fontSize")) {
+    byId("fontSize").value = sizes[activeTool];
   }
 
   // Show Fill only when a box shape or sticky note tool is active or selected.
@@ -553,9 +604,9 @@ function selectTool(tool, toggleProps = false) {
 function syncPropsFromObject(obj) {
   if (!obj) return;
   if (obj.color) {
-    inkMode = obj.color;
-    byId("ink").value = obj.color;
-    markSwatch(obj.color);
+    inkMode = automatic(obj) ? "auto" : obj.color;
+    byId("ink").value = displayColor(obj, darkSurface(effectiveCanvasBg()));
+    markSwatch(inkMode);
   }
   if (obj.width) {
     strokeWidthVal = Number(obj.width);
@@ -606,6 +657,30 @@ function applyPropToSelection(patch) {
   if (changedAny) commit({ ...state, objects: nextObjects });
 }
 
+function setSize(input, step = 0) {
+  const obj = input.id === "miniSize" ? primarySelected() : null;
+  const type = obj?.type || activeTool;
+  if (!editable || !(type in sizes) || obj?.locked) return;
+  const value = input.valueAsNumber || sizes[type];
+  const fontSize = Math.min(120, Math.max(8, Math.round(value) + step));
+  input.value = sizes[type] = fontSize;
+  if (obj && obj.fontSize !== fontSize) {
+    const resized = fitText(ctx, { ...obj, fontSize });
+    commit({ ...state, objects: state.objects.map(o => o.id === obj.id ? resized : o) });
+  }
+}
+
+for (const id of ["fontSize", "miniSize"]) {
+  const input = byId(id);
+  input.addEventListener("change", () => setSize(input));
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") input.blur();
+  });
+  for (const button of input.parentElement.querySelectorAll("[data-step]")) {
+    button.addEventListener("click", () => setSize(input, Number(button.dataset.step)));
+  }
+}
+
 // --- Inline Text / Sticky Note Editor ---
 const inlineEditorEl = byId("inlineEditor");
 if (inlineEditorEl) {
@@ -627,9 +702,9 @@ function openInlineEditor(obj, isNew = false) {
   editor.style.top = `${Math.max(12, Math.min(viewH - hPx - 12, pos.y))}px`;
   editor.style.width = `${wPx}px`;
   editor.style.height = `${hPx}px`;
-  editor.style.background = isNote ? obj.fill || "#FEF08A" : "var(--wb-surface)";
-  editor.style.color = isNote ? "#1E2028" : "var(--wb-text)";
-  editor.style.fontSize = `${Math.max(14, Math.min(36, (obj.fontSize || (isNote ? 18 : 22)) * cam.zoom))}px`;
+  editor.style.background = isNote ? obj.fill || "#FEF08A" : effectiveCanvasBg();
+  editor.style.color = displayColor(obj, darkSurface(effectiveCanvasBg()));
+  editor.style.fontSize = `${Math.max(8, (obj.fontSize || sizes[obj.type]) * cam.zoom)}px`;
   editor.placeholder = isNote ? "Write a note…" : "Type text…";
   editor.value = obj.text || "";
   editor.hidden = false;
@@ -664,7 +739,7 @@ function openInlineEditor(obj, isNew = false) {
       return;
     }
 
-    const updated = { ...obj, text, w: finalW, h: finalH, width: obj.width || 2 };
+    const updated = fitText(ctx, { ...obj, text, w: finalW, h: finalH, width: obj.width || 2 });
     if (isNew) {
       const base = { ...state, objects: state.objects.filter((o) => o.id !== obj.id) };
       remember(base);
@@ -908,8 +983,8 @@ canvas.addEventListener("pointerdown", (event) => {
       w: 220,
       h: isNote ? 160 : 44,
       width: 2,
-      color: isNote ? "#1E2028" : currentInk(),
-      fontSize: isNote ? 18 : 22,
+      ...inkSettings(),
+      fontSize: sizes[activeTool],
       opacity: Number(byId("opacity").value) / 100,
       text: "",
     };
@@ -939,7 +1014,7 @@ canvas.addEventListener("pointerdown", (event) => {
     const base = {
       id: uid(),
       type: activeTool,
-      color: currentInk(),
+      ...inkSettings(),
       width: strokeWidthVal,
       opacity: Number(byId("opacity").value) / 100,
     };
@@ -962,7 +1037,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const stroke = {
     id: uid(),
     type: isHi ? "highlighter" : "pen",
-    color: currentInk(),
+    ...inkSettings(),
     width: isHi ? Math.max(14, strokeWidthVal * 3) : strokeWidthVal,
     opacity: isHi ? 0.35 : Number(byId("opacity").value) / 100,
     pressure: hasPressure,
@@ -1232,7 +1307,7 @@ for (const sw of document.querySelectorAll("#strokeSwatches .wb-swatch")) {
     inkMode = mode;
     if (mode !== "auto") byId("ink").value = mode;
     markSwatch(mode);
-    applyPropToSelection({ color: currentInk() });
+    applyPropToSelection(inkSettings());
     // Close the panel after picking a colour so the canvas stays clear.
     propsOpen = false;
     updateControls();
@@ -1251,7 +1326,7 @@ byId("fillColor").addEventListener("change", dismissProperties);
 byId("ink").addEventListener("input", (e) => {
   inkMode = e.target.value;
   markSwatch(e.target.value);
-  applyPropToSelection({ color: e.target.value });
+  applyPropToSelection({ color: e.target.value, autoInk: false });
 });
 
 byId("fillEnabled").addEventListener("change", (e) => {
@@ -1288,7 +1363,12 @@ byId("bg").addEventListener("change", (e) => {
   commit({ ...state, background: e.target.value });
 });
 
-byId("miniColor")?.addEventListener("input", (e) => applyPropToSelection({ color: e.target.value }));
+byId("miniAuto").addEventListener("click", () => {
+  inkMode = "auto";
+  markSwatch(inkMode);
+  applyPropToSelection(inkSettings());
+});
+byId("miniColor")?.addEventListener("input", (e) => applyPropToSelection({ color: e.target.value, autoInk: false }));
 byId("miniDup")?.addEventListener("click", duplicateSelected);
 byId("miniLock")?.addEventListener("click", toggleLockSelected);
 byId("miniDel")?.addEventListener("click", deleteSelected);
@@ -1356,7 +1436,7 @@ function exportPNG() {
   octx.fillStyle = state.background || "#ffffff";
   octx.fillRect(0, 0, off.width, off.height);
   octx.translate(-left, -top);
-  for (const obj of state.objects) paintObject(octx, obj, false, images);
+  for (const obj of state.objects) paintObject(octx, obj, darkSurface(state.background || "#ffffff"), images);
 
   off.toBlob((blob) => {
     if (!blob) {
@@ -1640,7 +1720,18 @@ document.addEventListener("paste", (e) => {
 });
 
 // Immediately repaint the canvas whenever data-theme changes.
-new MutationObserver(() => scheduleRender()).observe(document.documentElement, {
+new MutationObserver(() => {
+  const dark = darkSurface(effectiveCanvasBg());
+  if (inkMode === "auto") byId("ink").value = displayColor(inkSettings(), dark);
+  if (editingId) {
+    const obj = state.objects.find(o => o.id === editingId);
+    if (obj) {
+      inlineEditorEl.style.color = displayColor(obj, dark);
+      if (obj.type === "text") inlineEditorEl.style.background = effectiveCanvasBg();
+    }
+  }
+  scheduleRender();
+}).observe(document.documentElement, {
   attributes: true,
   attributeFilter: ["data-theme"],
 });
@@ -1663,7 +1754,9 @@ function receive(snapshot) {
 }
 
 function drain() {
-  if (stale || !newest || sending || pending || gesture || editingId || state !== saved) return;
+  // Pen and shape previews live on a separate layer, so friends can draw underneath.
+  const busy = gesture && !["draw", "shape"].includes(gesture.mode);
+  if (stale || !newest || sending || pending || busy || editingId || state !== saved) return;
   const snap = newest;
   newest = null;
   if (snap.revision <= revision) return;
@@ -1671,7 +1764,13 @@ function drain() {
     revision = snap.revision;
     return;
   }
-  state = saved = { objects: snap.objects, background: snap.background };
+  // Preserve references to unchanged objects so append-only updates reuse the canvas.
+  let objects = snap.objects;
+  if (snap.patch && revision + 1 === snap.revision && !snap.patch.remove.length) {
+    objects = saved.objects.concat(snap.patch.add);
+  }
+  state = saved = { objects, background: snap.background };
+  if (gesture) gesture.start = state;
   revision = snap.revision;
   undo.length = redo.length = 0;
   selectedIds.clear();
@@ -1688,7 +1787,7 @@ async function send(path, fields) {
   try {
     const ack = await request(pending.path, "POST", pending.body);
     if (!Number.isSafeInteger(ack?.revision)) throw Error("Missing acknowledgement.");
-    if (gesture || editingId) {
+    if (!ack.compact && (gesture || editingId)) {
       await new Promise(resolve => { delayedAck = resolve; });
       delayedAck = null;
     }

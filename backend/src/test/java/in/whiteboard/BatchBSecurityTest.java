@@ -35,6 +35,17 @@ class BatchBSecurityTest {
     @Autowired AccountRepository users;
     @Autowired EntityManager db;
 
+    @Test void browserCachesOnlyStaticResources() throws Exception {
+        String js = mvc.perform(get("/js/canvas.js")).andExpect(status().isOk())
+                .andReturn().getResponse().getHeader("Cache-Control");
+        assertNotNull(js);
+        assertTrue(js.contains("max-age=600") && js.contains("private"), js);
+        String login = mvc.perform(get("/login")).andExpect(status().isOk())
+                .andReturn().getResponse().getHeader("Cache-Control");
+        assertNotNull(login);
+        assertTrue(login.contains("no-store"), login);
+    }
+
     // Only compiled into the test classpath, while real board routes await Batch C.
     @TestComponent
     @RestController

@@ -62,7 +62,10 @@ public class DrawingService {
                     Check.drawing(add);
                     remove.forEach(k->{Check.require(k.isTextual(),"Invalid object ID."); items.remove(k.asText());});
                     add.forEach(o->Check.require(items.putIfAbsent(o.get("id").asText(),o)==null,"Object already exists."));
-                    write(board,json.valueToTree(items.values()),board.getBackground());
+                    // Reuse the validated JSON nodes instead of serializing and parsing them again.
+                    var combined = json.createArrayNode();
+                    combined.addAll(items.values());
+                    write(board,combined,board.getBackground());
                 }
                 default -> throw new IllegalArgumentException("Unknown operation.");
             }

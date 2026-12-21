@@ -685,6 +685,20 @@ body.wb-board-body {
   display: none;
 }
 
+#miniBar { max-width: calc(100% - 12px); overflow-x: auto; }
+#miniBar > * { flex-shrink: 0; }
+.wb-font-stepper { display: flex; align-items: center; gap: 2px; color: var(--wb-text); }
+.wb-font-stepper input, .wb-font-stepper button, #miniAuto {
+  background: var(--wb-surface-subtle); border: 1px solid var(--wb-border);
+  color: var(--wb-text); font: 600 13px var(--wb-font-sans); padding: 0 4px;
+  height: 32px; min-width: 32px; border-radius: 7px; text-align: center;
+}
+.wb-font-stepper input { width: 40px; appearance: textfield; }
+.wb-font-stepper input::-webkit-inner-spin-button { appearance: none; }
+#fontGroup input { flex: 1; }
+.wb-font-stepper button:hover, #miniAuto:hover, #miniAuto[aria-pressed="true"] {
+  color: var(--wb-accent-text); background: var(--wb-accent-soft); border-color: var(--wb-accent);
+}
 .wb-mini-color {
   width: 24px;
   height: 24px;

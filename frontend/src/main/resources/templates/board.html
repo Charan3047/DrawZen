@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${board.title})}"></head>
 <body class="wb-board-body">
-<link rel="stylesheet" th:href="@{/css/board.css}">
+<link rel="stylesheet" th:href="@{/css/board.css?v=ink2}">
 
 <div class="wb-board-shell" id="workspace"
      th:data-invite="@{/invite/}"
@@ -248,7 +248,15 @@
           </div>
         </div>
 
-        <div class="wb-prop-group">
+        <div class="wb-prop-group" id="fontGroup" hidden>
+          <label class="wb-prop-label" for="fontSize">Font size (px)</label>
+          <div class="wb-font-stepper" role="group" aria-label="Font size in pixels">
+              <button type="button" data-step="-2" aria-label="Decrease font size">A−</button>
+              <input id="fontSize" type="number" min="8" max="120" step="1" value="22" aria-label="Font size in pixels">
+              <button type="button" data-step="2" aria-label="Increase font size">A+</button>
+            </div>
+        </div>
+        <div class="wb-prop-group" id="widthGroup">
           <div class="wb-prop-label">
             <span>Stroke width</span>
           </div>
@@ -287,6 +295,12 @@
 
       <!-- Selection Mini-Toolbar (above selected object) -->
       <div id="miniBar" class="wb-mini-bar" role="toolbar" aria-label="Selected object actions" hidden>
+        <div id="miniSizeGroup" hidden><div class="wb-font-stepper" role="group" aria-label="Font size in pixels">
+              <button type="button" data-step="-2" aria-label="Decrease font size">A−</button>
+              <input id="miniSize" type="number" min="8" max="120" step="1" value="22" aria-label="Font size in pixels">
+              <button type="button" data-step="2" aria-label="Increase font size">A+</button>
+            </div></div>
+        <button type="button" id="miniAuto" aria-label="Use automatic ink" title="Match ink to background">Auto</button>
         <input id="miniColor" class="wb-mini-color" type="color" aria-label="Change colour" title="Colour">
         <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="miniDup"
                 aria-label="Duplicate (Ctrl+D)" title="Duplicate (Ctrl+D)">
@@ -482,6 +496,6 @@
   <output id="activity" class="wb-toast" role="status" data-show="false"></output>
 </div>
 
-<script type="module" th:src="@{/js/canvas.js}"></script>
+<script type="module" th:src="@{/js/canvas.js?v=ink2}"></script>
 </body>
 </html>

@@ -267,19 +267,40 @@ function pressurePath(ctx, o) {
   ctx.fill();
 }
 
-/** Returns a readable ink colour on dark canvas for default dark strokes (display only). */
-function displayColor(hex, dark, isNote = false) {
-  if (!dark || isNote) return hex || "#1E2028";
-  const norm = String(hex || "").toLowerCase();
-  if (norm === "#1e2028" || norm === "#282835" || norm === "#272636" || norm === "#000000" || norm === "#000") {
-    return "#F2F3F7";
-  }
-  return hex || "#F2F3F7";
+// Older boards saved the resolved theme colour without an explicit Auto flag.
+const legacyInk = new Set(["#1e2028", "#282835", "#272636", "#000000", "#000", "#f2f3f7"]);
+export function automatic(o) {
+  return o.autoInk ?? legacyInk.has(String(o.color).toLowerCase());
+}
+
+export function darkSurface(hex) {
+  const rgb = parseInt(hex.slice(1),16);
+  return (rgb >> 16)*299 + ((rgb >> 8)&255)*587 + (rgb&255)*114 < 140000;
+}
+
+export function displayColor(o, dark) {
+  if (!automatic(o)) return o.color;
+  const onDark = o.type === "note" ? darkSurface(o.fill || "#FEF08A") : dark;
+  return onDark ? "#F2F3F7" : "#1E2028";
+}
+
+// Grow the text box for larger letters, including wrapped lines and sticky notes.
+export function fitText(ctx, obj) {
+  const size = obj.fontSize || (obj.type === "note" ? 18 : 22);
+  const pad = obj.type === "note" ? 16 : 4;
+  const hand = obj.hand && obj.type === "text";
+  ctx.save();
+  ctx.font = hand ? "600 " + size + "px " + SYS_HAND : "500 " + size + "px " + SYS_FONT;
+  const words = hand ? [obj.text] : obj.text.split(/\s+/);
+  const width = Math.max(obj.w, ...words.map(word => Math.ceil(ctx.measureText(word).width) + 2*pad));
+  const rows = hand ? 1 : wrappedLines(ctx, obj.text, width - 2*pad).length;
+  ctx.restore();
+  return { ...obj, w: Math.min(100000,width), h: Math.min(100000,Math.max(obj.h, Math.ceil(rows * size * 1.38) + 2*pad)) };
 }
 
 export function paintObject(ctx, o, dark = false, images) {
   ctx.save();
-  const drawColor = displayColor(o.color, dark, o.type === "note");
+  const drawColor = displayColor(o, dark);
   ctx.strokeStyle = drawColor;
   ctx.fillStyle = drawColor;
   ctx.lineCap = "round";
@@ -399,7 +420,7 @@ export function paintObject(ctx, o, dark = false, images) {
       ctx.textBaseline = "middle";
       ctx.font = `700 40px ${SYS_HAND}`;
       ctx.fillText(title, x + 24, y + 48, w - 48);
-      ctx.strokeStyle = o.color || "#1E2028";
+      ctx.strokeStyle = drawColor;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(x + 24, y + 76);

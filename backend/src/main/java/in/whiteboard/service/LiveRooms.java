@@ -19,7 +19,8 @@ public class LiveRooms {
         volatile String role="";
         long revision=-1;
         boolean delta;
-        volatile Patch latest;
+        // Only recent edits can be replayed. Gaps use a full snapshot.
+        final ConcurrentNavigableMap<Long,Patch> patches = new ConcurrentSkipListMap<>();
         volatile Cursor cursor;
         HttpSession session;
         SseEmitter stream=new SseEmitter(120000L);
@@ -34,8 +35,12 @@ public class LiveRooms {
     public void committed(String board,long revision,JsonNode add,JsonNode remove) {
         var patch = new Patch(revision,add,remove);
         for (var client : clients.values()) {
-            if (client.delta && board.equals(client.board)) client.latest=patch;
+            if (client.delta && board.equals(client.board)) {
+                client.patches.put(revision,patch);
+                while (client.patches.size()>16) client.patches.pollFirstEntry();
+            }
         }
+        dirty.add(board);
         schedule(board,clients.values().stream().filter(c -> board.equals(c.board)).toList());
     }
 
@@ -66,6 +71,7 @@ public class LiveRooms {
         return reader.read(board,user,-1,"");
     }
 
+    private final Set<String> dirty = ConcurrentHashMap.newKeySet();
     private final Set<String> refreshing = ConcurrentHashMap.newKeySet();
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
 
@@ -80,10 +86,20 @@ public class LiveRooms {
     }
 
     private void schedule(String board,List<Client> group) {
-        if (group.isEmpty() || !refreshing.add(board)) return;
+        if (group.isEmpty()) {
+            dirty.remove(board);
+            return;
+        }
+        if (!refreshing.add(board)) return;
         workers.execute(() -> {
+            dirty.remove(board);
             try { refresh(board,group); }
-            finally { refreshing.remove(board); }
+            finally {
+                refreshing.remove(board);
+                // A commit during delivery should not have to wait for the next timer.
+                if (dirty.remove(board)) schedule(board,clients.values().stream()
+                        .filter(c -> board.equals(c.board)).toList());
+            }
         });
     }
 
@@ -102,12 +118,16 @@ public class LiveRooms {
                 var version = active.get(c.user);
                 if (version==null) throw new AccessDeniedException("Revoked");
                 if (version.revision()!=c.revision || !version.role().equals(c.role)) {
-                    var patch = c.latest;
-                    if (patch!=null && patch.revision()==version.revision()
-                            && c.revision+1==patch.revision() && c.role.equals(version.role())) {
-                        c.stream.send(SseEmitter.event().name("patch").id(Long.toString(patch.revision())).data(patch));
-                        c.revision=patch.revision();
-                    } else {
+                    if (c.delta && c.role.equals(version.role()) && c.revision<version.revision()) {
+                        var batch = new ArrayList<>(c.patches.subMap(c.revision,false,version.revision(),true).values());
+                        if (batch.size()==version.revision()-c.revision) {
+                            for (Patch patch : batch) {
+                                c.stream.send(SseEmitter.event().name("patch").id(Long.toString(patch.revision())).data(patch));
+                                c.revision=patch.revision();
+                            }
+                        }
+                    }
+                    if (c.revision!=version.revision() || !c.role.equals(version.role())) {
                         if (frame==null) frame=reader.frame(board,-1);
                         var member=frame.members().stream().filter(m -> m.user().equals(c.user))
                                 .findFirst().orElseThrow(() -> new AccessDeniedException("Revoked"));
@@ -117,6 +137,7 @@ public class LiveRooms {
                         c.revision=snap.revision();
                         c.role=snap.role();
                     }
+                    c.patches.headMap(c.revision,true).clear();
                 }
                 c.stream.send(SseEmitter.event().name("presence").data(peers));
             } catch (AccessDeniedException | IllegalStateException denied) {

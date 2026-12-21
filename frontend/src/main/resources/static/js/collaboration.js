@@ -246,6 +246,7 @@ export function startRoom(actions) {
   let lastFrame = Date.now();
   let lastSnapshot = 0;
   let peerList = "";
+  let cursorFrame = "";
   let latest = -1;
   let liveObjects = [];
   let background;
@@ -297,7 +298,7 @@ export function startRoom(actions) {
       .concat(patch.add);
     latest = patch.revision;
     lastFrame = Date.now();
-    actions.receive({ revision: latest, objects: liveObjects, background });
+    actions.receive({ revision: latest, objects: liveObjects, background, patch });
   });
 
   // A proxy may keep an SSE connection open but buffer all its messages.
@@ -361,6 +362,10 @@ export function startRoom(actions) {
 
     const cursorsEl = el("cursors");
     if (cursorsEl) {
+      const frame = JSON.stringify(peers.filter(p => p.tab !== tab).map(p =>
+        [p.tab, p.name, p.cursor && actions.screen(p.cursor)]));
+      if (frame === cursorFrame) return;
+      cursorFrame = frame;
       const showLabels = peers.length >= 3;
       const markers = peers
         .filter((p) => p.tab !== tab && p.cursor)
@@ -399,14 +404,17 @@ export function startRoom(actions) {
 
   let lastCursorX = -99999;
   let lastCursorY = -99999;
+  let cursorSending = false;
   el("canvas").addEventListener("pointermove", (event) => {
-    if (stream.readyState !== EventSource.OPEN || Date.now() - lastCursor < 450) return;
+    if (cursorSending || !knownPeers.size || stream.readyState !== EventSource.OPEN || Date.now() - lastCursor < 450) return;
     const p = actions.point(event);
     if (Math.hypot(p.x - lastCursorX, p.y - lastCursorY) < 6) return;
     lastCursor = Date.now();
     lastCursorX = p.x;
     lastCursorY = p.y;
-    request("/cursor", "POST", new URLSearchParams({ tab, x: p.x, y: p.y })).catch(() => {});
+    cursorSending = true;
+    request("/cursor", "POST", new URLSearchParams({ tab, x: p.x, y: p.y }))
+      .catch(() => {}).finally(() => { cursorSending = false; });
   });
 
   const run = (fn) => async (event) => {
