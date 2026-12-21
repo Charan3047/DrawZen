@@ -11,6 +11,7 @@
 
 import { request, startRoom, uid } from "./collaboration.js?v=live3";
 import { paintObject, bounds, hit, automatic, displayColor, darkSurface, fitText } from "./render.js?v=live3";
+import { initExplainer } from "./explainer.js?v=dzai1";
 import { openDialog } from "./ui.js";
 
 const byId = (id) => document.getElementById(id);
@@ -1525,10 +1526,14 @@ byId("export").addEventListener("click", exportPNG);
 const dock = byId("rightDock");
 let roomActions = null;
 
+
 function setDockOpen(open, tabName = null) {
   dock.hidden = !open;
-  byId("dockToggle").setAttribute("aria-expanded", String(open));
   if (open && tabName) switchDockTab(tabName);
+  const explainerOpen = open && !byId("panelExplain").hidden;
+  byId("dockToggle").setAttribute("aria-expanded", String(open));
+  byId("zensAssistantToggle").setAttribute("aria-expanded", String(explainerOpen));
+  byId("zensAssistantToggle").hidden = open;
   if (open && !byId("panelChat").hidden) roomActions?.clearUnread?.();
   resizeCanvas();
 }
@@ -1540,10 +1545,12 @@ function switchDockTab(name) {
   byId("panelChat").hidden = name !== "chat";
   byId("panelPeople").hidden = name !== "people";
   byId("panelHistory").hidden = name !== "history";
+  byId("panelExplain").hidden = name !== "explain";
   if (name === "chat") roomActions?.clearUnread?.();
 }
 
 byId("dockToggle").addEventListener("click", () => setDockOpen(dock.hidden));
+byId("zensAssistantToggle").addEventListener("click", () => setDockOpen(true, "explain"));
 byId("dockClose").addEventListener("click", () => setDockOpen(false));
 byId("openHistoryBtn").addEventListener("click", () => setDockOpen(true, "history"));
 
@@ -1551,6 +1558,377 @@ for (const tab of document.querySelectorAll(".wb-dock-tab")) {
   tab.addEventListener("click", () => switchDockTab(tab.dataset.tab));
 }
 
+function createExplainerImage(objectIds) {
+  if (state !== saved || pending || sending || stale) {
+    throw new Error("Save the board and wait for confirmation before requesting an explanation.");
+  }
+  const objects = objectIds.length
+    ? saved.objects.filter((object) => objectIds.includes(object.id))
+    : saved.objects;
+  if (objects.some((object) => object.type === "image" && !images.get(object.src))) {
+    throw new Error("Wait for board images to finish loading before explaining.");
+  }
+
+  const contentBounds = objects.map(bounds);
+  let left = 0;
+  let top = 0;
+  let right = 900;
+  let bottom = 600;
+  if (contentBounds.length) {
+    left = Math.min(...contentBounds.map((box) => box.x));
+    top = Math.min(...contentBounds.map((box) => box.y));
+    right = Math.max(...contentBounds.map((box) => box.x + box.w));
+    bottom = Math.max(...contentBounds.map((box) => box.y + box.h));
+  }
+
+  const padding = 48;
+  const worldWidth = Math.max(100, right - left + padding * 2);
+  const worldHeight = Math.max(100, bottom - top + padding * 2);
+  const originX = left - padding;
+  const originY = top - padding;
+  let scale = Math.min(1, 1536 / worldWidth, 1536 / worldHeight);
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const snapshot = document.createElement("canvas");
+    snapshot.width = Math.max(1, Math.ceil(worldWidth * scale));
+    snapshot.height = Math.max(1, Math.ceil(worldHeight * scale));
+    const snapshotContext = snapshot.getContext("2d");
+    snapshotContext.fillStyle = saved.background || "#ffffff";
+    snapshotContext.fillRect(0, 0, snapshot.width, snapshot.height);
+    snapshotContext.setTransform(scale, 0, 0, scale, -originX * scale, -originY * scale);
+    for (const object of objects) paintObject(snapshotContext, object, darkSurface(saved.background || "#ffffff"), images);
+
+    for (const quality of [0.82, 0.68, 0.54]) {
+      const image = snapshot.toDataURL("image/jpeg", quality);
+      if (image.length <= 1_400_000) return image;
+    }
+    scale *= 0.75;
+  }
+
+  throw new Error("This board is too detailed to send for visual explanation.");
+}
+
+function addWrittenLesson(topic, lesson) {
+  if (
+    typeof lesson?.explanation !== "string" ||
+    !Array.isArray(lesson.keyPoints) ||
+    !Array.isArray(lesson.diagram?.nodes) ||
+    !Array.isArray(lesson.diagram?.links)
+  ) {
+    throw new Error("The generated explanation or diagram is incomplete.");
+  }
+
+  const body = `${lesson.explanation}\n\nKey ideas:\n${lesson.keyPoints
+    .map((point) => `- ${point}`)
+    .join("\n")}`;
+  if (body.length > 2000) throw new Error("This explanation is too long to add to the board.");
+  const width = 480;
+  const lines = body.split("\n").reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 48)), 0);
+  const height = Math.max(280, Math.min(900, lines * 25 + 56));
+  const rect = canvas.getBoundingClientRect();
+  const center = screenToWorld(rect.left + viewW / 2, rect.top + viewH / 2);
+  const layoutWidth = 1520;
+  const layoutHeight = 1000;
+  const originX = Math.max(-100000, Math.min(100000 - layoutWidth, center.x - layoutWidth / 2));
+  const originY = Math.max(-100000, Math.min(100000 - layoutHeight, center.y - layoutHeight / 2));
+  const pen = (points, color = "#5148C8", strokeWidth = 3) => ({
+    id: uid(),
+    type: "pen",
+    points,
+    width: strokeWidth,
+    color,
+    opacity: 1,
+  });
+  const objects = [
+    {
+      id: uid(),
+      type: "text",
+      x: originX,
+      y: originY,
+      w: layoutWidth,
+      h: 64,
+      width: 1,
+      color: "#272636",
+      opacity: 1,
+      fontSize: 38,
+      hand: true,
+      text: topic,
+    },
+    pen([
+      { x: originX + 20, y: originY + 78 },
+      { x: originX + 280, y: originY + 82 },
+      { x: originX + 560, y: originY + 76 },
+    ], "#8261F1", 4),
+  ];
+  const note = {
+    id: uid(),
+    type: "note",
+    x: originX,
+    y: originY + 116,
+    w: width,
+    h: height,
+    width: 2,
+    color: "#1E2028",
+    opacity: 1,
+    fontSize: 18,
+    text: body,
+    fill: "#FEF08A",
+  };
+  objects.push(note);
+
+  const diagramX = originX + 540;
+  const diagramTitle = {
+    id: uid(),
+    type: "text",
+    x: diagramX,
+    y: originY + 118,
+    w: layoutWidth - 540,
+    h: 48,
+    width: 1,
+    color: "#272636",
+    opacity: 1,
+    fontSize: 26,
+    hand: true,
+    text: "How it works",
+  };
+  objects.push(diagramTitle);
+
+  const boxWidth = 150;
+  const boxHeight = 118;
+  const nodeCenters = lesson.diagram.nodes.map((label, index) => {
+    if (lesson.diagram.layout === "cycle") {
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / lesson.diagram.nodes.length;
+      return {
+        label,
+        x: diagramX + 490 + Math.cos(angle) * 315,
+        y: originY + 610 + Math.sin(angle) * 235,
+      };
+    }
+    return {
+      label,
+      x: diagramX + 75 + index * 180,
+      y: originY + 570,
+    };
+  });
+
+  for (const link of lesson.diagram.links) {
+    const source = nodeCenters[link.from];
+    const target = nodeCenters[link.to];
+    if (!source || !target) throw new Error("The generated diagram contains an invalid connection.");
+    const dx = target.x - source.x;
+    const dy = target.y - source.y;
+    const distance = Math.hypot(dx, dy);
+    if (!distance) throw new Error("The generated diagram contains an invalid connection.");
+    const ux = dx / distance;
+    const uy = dy / distance;
+    const sourceEdge = Math.min(
+      (boxWidth / 2) / Math.max(Math.abs(ux), 0.001),
+      (boxHeight / 2) / Math.max(Math.abs(uy), 0.001)
+    );
+    const targetEdge = Math.min(
+      (boxWidth / 2) / Math.max(Math.abs(ux), 0.001),
+      (boxHeight / 2) / Math.max(Math.abs(uy), 0.001)
+    );
+    const start = { x: source.x + ux * sourceEdge, y: source.y + uy * sourceEdge };
+    const end = { x: target.x - ux * targetEdge, y: target.y - uy * targetEdge };
+    const headBase = { x: end.x - ux * 20, y: end.y - uy * 20 };
+    const perpendicular = { x: -uy * 10, y: ux * 10 };
+    objects.push(
+      pen([start, end], "#5148C8", 3),
+      pen([
+        { x: headBase.x + perpendicular.x, y: headBase.y + perpendicular.y },
+        end,
+        { x: headBase.x - perpendicular.x, y: headBase.y - perpendicular.y },
+      ], "#5148C8", 3)
+    );
+
+    if (link.label) {
+      const midpoint = {
+        x: (start.x + end.x) / 2 - uy * 26,
+        y: (start.y + end.y) / 2 + ux * 26,
+      };
+      objects.push({
+        id: uid(),
+        type: "note",
+        x: midpoint.x - 68,
+        y: midpoint.y - 20,
+        w: 136,
+        h: 40,
+        width: 1,
+        color: "#272636",
+        opacity: 1,
+        fontSize: 14,
+        text: link.label,
+        fill: "#FFFFFF",
+      });
+    }
+  }
+
+  const fills = ["#EDEBFF", "#E9F7F1", "#FFF1D6", "#FCE7F3", "#E0F2FE"];
+  for (const [index, node] of nodeCenters.entries()) {
+    const x = node.x - boxWidth / 2;
+    const y = node.y - boxHeight / 2;
+    objects.push({
+      id: uid(),
+      type: "rectangle",
+      x,
+      y,
+      w: boxWidth,
+      h: boxHeight,
+      width: 3,
+      color: "#5148C8",
+      opacity: 1,
+      fill: fills[index % fills.length],
+      hand: true,
+    });
+    objects.push({
+      id: uid(),
+      type: "text",
+      x: x + 12,
+      y: y + 12,
+      w: boxWidth - 24,
+      h: boxHeight - 24,
+      width: 1,
+      color: "#272636",
+      opacity: 1,
+      fontSize: 17,
+      text: node.label,
+    });
+  }
+
+  commitAiObjects(objects, note.id);
+}
+
+function commitAiObjects(objects, selectedId) {
+  if (!editable) throw new Error("Only board editors can add AI-generated content.");
+  if (state !== saved || pending || sending || stale) {
+    throw new Error("Save the board and wait for confirmation before adding AI-generated content.");
+  }
+  if (!objects.length) throw new Error("The generated result contains nothing to add.");
+  selectedIds = new Set([selectedId]);
+  commit({ ...state, objects: [...state.objects, ...objects] });
+  selectTool("select");
+}
+
+function addRequestedDrawing(result) {
+  if (!Array.isArray(result?.drawings) || !result.drawings.length || result.drawings.length > 12) {
+    throw new Error("The generated drawing is empty or too large.");
+  }
+  const rect = canvas.getBoundingClientRect();
+  const center = screenToWorld(rect.left + viewW / 2, rect.top + viewH / 2);
+  const layoutWidth = 1200;
+  const layoutHeight = 700;
+  const originX = Math.max(-100000, Math.min(100000 - layoutWidth, center.x - layoutWidth / 2));
+  const originY = Math.max(-100000, Math.min(100000 - layoutHeight, center.y - layoutHeight / 2));
+  const unitsPerCm = 96 / 2.54;
+  const color = isDark() ? "#C4B5FD" : "#5148C8";
+  const objects = [];
+
+  for (const command of result.drawings) {
+    let points = [];
+    let x;
+    let y;
+    let width;
+    let height;
+    let type;
+
+    if (command.type === "path") {
+      if (!Array.isArray(command.points) || command.points.length < 2 || command.points.length > 40) {
+        throw new Error("The generated drawing contains an invalid pen path.");
+      }
+      points = command.points.map((point) => ({
+        x: originX + point.x * layoutWidth,
+        y: originY + point.y * layoutHeight,
+      }));
+      if (command.closed) points.push({ ...points[0] });
+      type = "pen";
+      x = Math.min(...points.map((point) => point.x));
+      y = Math.min(...points.map((point) => point.y));
+      width = Math.max(...points.map((point) => point.x)) - x;
+      height = Math.max(...points.map((point) => point.y)) - y;
+    } else {
+      if (
+        !["circle", "ellipse", "rectangle", "square", "triangle"].includes(command.type) ||
+        !Number.isFinite(command.centerX) ||
+        !Number.isFinite(command.centerY)
+      ) {
+        throw new Error("The generated drawing contains an unsupported shape.");
+      }
+      width =
+        (command.type === "circle" ? command.radiusCm * 2 : command.widthCm) * unitsPerCm;
+      height =
+        (command.type === "circle" ? command.radiusCm * 2 : command.heightCm) * unitsPerCm;
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+        throw new Error("The generated shape has invalid dimensions.");
+      }
+      const shapeCenterX = Math.max(
+        originX + width / 2,
+        Math.min(originX + layoutWidth - width / 2, originX + command.centerX * layoutWidth)
+      );
+      const shapeCenterY = Math.max(
+        originY + height / 2,
+        Math.min(originY + layoutHeight - height / 2, originY + command.centerY * layoutHeight)
+      );
+      x = shapeCenterX - width / 2;
+      y = shapeCenterY - height / 2;
+
+      if (command.type === "triangle") {
+        points = [
+          { x: shapeCenterX, y },
+          { x: x + width, y: y + height },
+          { x, y: y + height },
+          { x: shapeCenterX, y },
+        ];
+        type = "pen";
+      } else {
+        type = command.type === "circle" || command.type === "ellipse" ? "ellipse" : "rectangle";
+      }
+    }
+
+    const shape = {
+      id: uid(),
+      type,
+      color,
+      width: 4,
+      opacity: 1,
+      ...(type === "pen" ? { points } : { x, y, w: width, h: height }),
+      ...(type === "rectangle" ? { hand: true } : {}),
+    };
+    objects.push(shape);
+
+    if (typeof command.label === "string" && command.label.trim()) {
+      objects.push({
+        id: uid(),
+        type: "text",
+        x: x + width / 2 - 200,
+        y: y + height + 12,
+        w: 400,
+        h: 38,
+        width: 1,
+        color,
+        opacity: 1,
+        fontSize: 18,
+        text: command.label.trim(),
+      });
+    }
+  }
+
+  commitAiObjects(objects, objects[0].id);
+}
+
+function addAiResult(topic, result) {
+  if (result?.intent === "drawing") {
+    addRequestedDrawing(result);
+    return;
+  }
+  if (result?.intent === "lesson") {
+    addWrittenLesson(topic, result);
+    return;
+  }
+  throw new Error("The AI result did not contain a supported lesson or drawing.");
+}
+
+initExplainer(() => [...selectedIds], createExplainerImage, addAiResult);
 // --- Keyboard Shortcuts ---
 document.addEventListener("keydown", (event) => {
   const tag = document.activeElement?.tagName;

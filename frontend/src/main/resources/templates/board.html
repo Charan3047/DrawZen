@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${board.title})}"></head>
 <body class="wb-board-body">
-<link rel="stylesheet" th:href="@{/css/board.css?v=dz1}">
+<link rel="stylesheet" th:href="@{/css/board.css?v=dzai1}">
 
 <div class="wb-board-shell" id="workspace"
      th:data-invite="@{/invite/}"
@@ -354,6 +354,8 @@
                   aria-selected="false" aria-controls="panelPeople">People <span id="peopleCount">1</span></button>
           <button type="button" class="wb-dock-tab" role="tab" data-tab="history"
                   aria-selected="false" aria-controls="panelHistory">History</button>
+          <button type="button" class="wb-dock-tab" role="tab" data-tab="explain"
+                  aria-selected="false" aria-controls="panelExplain">Explain</button>
         </div>
         <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="dockClose"
                 aria-label="Close panel">
@@ -382,6 +384,25 @@
           <button type="button" id="refresh" class="wb-btn wb-btn-secondary wb-btn-sm">Refresh</button>
         </div>
         <ul id="versions" class="wb-version-list"></ul>
+      </section>
+
+      <section id="panelExplain" class="wb-dock-panel wb-explainer-panel" role="tabpanel" hidden>
+        <p class="wb-label-hint">
+          Explain sends the saved selection or whole board (image, objects and board title)
+          and your question to OpenRouter. Analyze &amp; create sends only your prompt.
+          Review the result before adding it to the shared board.
+        </p>
+        <form id="explainForm" class="wb-explainer-form">
+          <label class="wb-prop-label" for="explainQuestion">What would you like to understand or create?</label>
+          <textarea id="explainQuestion" class="wb-input wb-explainer-question" maxlength="1000"
+                    placeholder="Ask a question, enter a topic, or ask the AI to draw a shape."
+                    aria-label="Question or topic for the AI"></textarea>
+          <button type="submit" id="explainSubmit" class="wb-btn wb-btn-primary">Explain selection or board</button>
+          <button type="button" id="writeTopic" class="wb-btn wb-btn-secondary"
+                  th:disabled="${!editable}">Analyze &amp; create</button>
+          <button type="button" id="addToBoard" class="wb-btn wb-btn-primary" hidden>Add writing and drawing</button>
+        </form>
+        <output id="explainOutput" class="wb-explainer-output" aria-live="polite" hidden></output>
       </section>
     </aside>
   </div>
@@ -494,8 +515,23 @@
   </div>
 
   <output id="activity" class="wb-toast" role="status" data-show="false"></output>
+
+  <button type="button" class="wb-zens-trigger" id="zensAssistantToggle"
+          aria-label="Open Zens AI explainer" aria-expanded="false" aria-controls="rightDock">
+    <span class="wb-zens-avatar" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none">
+        <circle cx="16" cy="11" r="5" />
+        <path d="M6.5 26c.9-5.3 4.4-8 9.5-8s8.6 2.7 9.5 8" />
+        <path d="m25.5 5 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
+      </svg>
+    </span>
+    <span class="wb-zens-copy">
+      <span class="wb-zens-name">Zens</span>
+      <span class="wb-zens-caption">AI assistant</span>
+    </span>
+  </button>
 </div>
 
-<script type="module" th:src="@{/js/canvas.js?v=dz1}"></script>
+<script type="module" th:src="@{/js/canvas.js?v=dzai1}"></script>
 </body>
 </html>
