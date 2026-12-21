@@ -35,12 +35,43 @@ const undo = [];
 const redo = [];
 const images = new Map();
 
-// Active tool & style settings (hand-drawn toggle starts OFF by default)
+// Active tool & style settings (auto ink & clean style default)
 let activeTool = "pen";
 let drawStyle = "clean";
+let inkMode = "auto"; // "auto" or explicit #RRGGBB
+let strokeWidthVal = 4;
+let connState = "connecting"; // "connecting" | "connected" | "reconnecting" | "revoked"
 let selectedIds = new Set();
 let spaceHeld = false;
 let editingId = null;
+
+function currentInk() {
+  if (inkMode === "auto") return isDark() ? "#F2F3F7" : "#1E2028";
+  return inkMode;
+}
+
+/** Trims a tiny reversal hook at the end of a freehand stroke on pointer release. */
+function trimStrokeHook(points) {
+  if (!points || points.length < 4) return points;
+  const out = points.slice();
+  const n = out.length;
+  const pEnd = out[n - 1];
+  const pPrev = out[n - 2];
+  const pBack = out[n - 3];
+  const segLen = Math.hypot(pEnd.x - pPrev.x, pEnd.y - pPrev.y);
+  if (segLen > 0 && segLen < 6) {
+    const v1x = pPrev.x - pBack.x;
+    const v1y = pPrev.y - pBack.y;
+    const v2x = pEnd.x - pPrev.x;
+    const v2y = pEnd.y - pPrev.y;
+    const l1 = Math.hypot(v1x, v1y);
+    if (l1 > 0) {
+      const cosAngle = (v1x * v2x + v1y * v2y) / (l1 * segLen);
+      if (cosAngle < -0.25) out.pop();
+    }
+  }
+  return out;
+}
 
 const shapeTools = new Set(["rectangle", "ellipse", "line", "arrow"]);
 const boxShapes = new Set(["rectangle", "ellipse"]);
@@ -163,6 +194,10 @@ function changed() {
   if (stale) {
     setStatus("Conflict — reload", "error");
     showBanner("Another save changed this board. Export PNG before reloading.", "error");
+  } else if (connState === "reconnecting") {
+    setStatus("Offline", "dirty");
+  } else if (connState === "revoked") {
+    setStatus("Offline", "error");
   } else if (sending) {
     setStatus("Saving…", "saving");
   } else if (pending) {
@@ -181,7 +216,7 @@ function commit(next, patchOps = null) {
   const start = state;
   state = next;
   changed();
-  if (patchOps && start === saved && byId("liveMode")?.checked && !stale && !pending) {
+  if (patchOps && start === saved && !stale && !pending) {
     send("/ops/patch", patchOps);
   } else {
     drain();
@@ -431,6 +466,15 @@ function updateControls() {
     props.hidden = !show;
   }
 
+  // Show Fill only when a box shape or sticky note tool is active or selected.
+  const fillGroup = byId("fillGroup");
+  if (fillGroup) {
+    const hasFillableSel = selectedObjects().some(
+      (o) => o.type === "rectangle" || o.type === "ellipse" || o.type === "note"
+    );
+    fillGroup.hidden = !(boxShapes.has(activeTool) || activeTool === "note" || hasFillableSel);
+  }
+
   let cursor = "crosshair";
   if (spaceHeld || activeTool === "hand") cursor = gesture?.mode === "pan" ? "grabbing" : "grab";
   else if (activeTool === "select") cursor = "default";
@@ -473,13 +517,13 @@ function selectTool(tool) {
 function syncPropsFromObject(obj) {
   if (!obj) return;
   if (obj.color) {
+    inkMode = obj.color;
     byId("ink").value = obj.color;
     markSwatch(obj.color);
   }
   if (obj.width) {
-    byId("width").value = String(obj.width);
-    byId("widthValue").textContent = `${obj.width}px`;
-    markWidth(obj.width);
+    strokeWidthVal = Number(obj.width);
+    markWidth(strokeWidthVal);
   }
   const op = Math.round((obj.opacity ?? 1) * 100);
   byId("opacity").value = String(op);
@@ -493,8 +537,8 @@ function syncPropsFromObject(obj) {
   setStyleToggle(obj.hand ? "hand" : "clean");
 }
 
-function markSwatch(hex) {
-  const norm = (hex || "").toLowerCase();
+function markSwatch(hexOrAuto) {
+  const norm = (hexOrAuto || "auto").toLowerCase();
   for (const sw of document.querySelectorAll("#strokeSwatches .wb-swatch")) {
     sw.setAttribute("aria-pressed", String(sw.dataset.color.toLowerCase() === norm));
   }
@@ -591,7 +635,7 @@ function openInlineEditor(obj, isNew = false) {
       selectedIds = new Set([updated.id]);
       selectTool("select");
       changed();
-      if (base === saved && byId("liveMode")?.checked && !stale && !pending) {
+      if (base === saved && !stale && !pending) {
         send("/ops/patch", { add: [updated], remove: [] });
       }
     } else {
@@ -826,7 +870,7 @@ canvas.addEventListener("pointerdown", (event) => {
       w: 220,
       h: isNote ? 160 : 44,
       width: 2,
-      color: isNote ? "#1E2028" : byId("ink").value,
+      color: isNote ? "#1E2028" : currentInk(),
       fontSize: isNote ? 18 : 22,
       opacity: Number(byId("opacity").value) / 100,
       text: "",
@@ -857,8 +901,8 @@ canvas.addEventListener("pointerdown", (event) => {
     const base = {
       id: crypto.randomUUID(),
       type: activeTool,
-      color: byId("ink").value,
-      width: Number(byId("width").value),
+      color: currentInk(),
+      width: strokeWidthVal,
       opacity: Number(byId("opacity").value) / 100,
     };
     if (useFill) base.fill = byId("fillColor").value;
@@ -880,8 +924,8 @@ canvas.addEventListener("pointerdown", (event) => {
   const stroke = {
     id: crypto.randomUUID(),
     type: isHi ? "highlighter" : "pen",
-    color: byId("ink").value,
-    width: isHi ? Math.max(14, Number(byId("width").value) * 3) : Number(byId("width").value),
+    color: currentInk(),
+    width: isHi ? Math.max(14, strokeWidthVal * 3) : strokeWidthVal,
     opacity: isHi ? 0.35 : Number(byId("opacity").value) / 100,
     pressure: hasPressure,
     points: [hasPressure ? { x: pt.x, y: pt.y, pressure: event.pressure } : pt],
@@ -999,19 +1043,28 @@ canvas.addEventListener("pointerup", (event) => {
   }
 
   if (g.mode === "draw" || g.mode === "shape") {
-    const obj = g.preview;
-    const valid =
-      g.mode === "draw"
-        ? obj.points.length >= 1
-        : boxShapes.has(obj.type)
-          ? obj.w > 4 || obj.h > 4
-          : Math.hypot(obj.points[1].x - obj.points[0].x, obj.points[1].y - obj.points[0].y) > 4;
+    let obj = g.preview;
+    if (g.mode === "draw") {
+      obj = { ...obj, points: trimStrokeHook(obj.points) };
+    } else if (boxShapes.has(obj.type) && obj.w <= 6 && obj.h <= 6) {
+      // Single click places a clean default-sized shape.
+      obj = { ...obj, w: 140, h: 90 };
+    } else if (!boxShapes.has(obj.type)) {
+      const dist = Math.hypot(obj.points[1].x - obj.points[0].x, obj.points[1].y - obj.points[0].y);
+      if (dist <= 6) {
+        obj = {
+          ...obj,
+          points: [obj.points[0], { x: obj.points[0].x + 140, y: obj.points[0].y }],
+        };
+      }
+    }
+    const valid = g.mode === "draw" ? obj.points.length >= 1 : true;
     if (valid) {
       remember(g.start);
       state = { ...state, objects: [...state.objects, obj] };
       if (g.mode === "shape") selectedIds = new Set([obj.id]);
       changed();
-      if (g.start === saved && byId("liveMode")?.checked && !stale && !pending) {
+      if (g.start === saved && !stale && !pending) {
         send("/ops/patch", { add: [obj], remove: [] });
       } else drain();
     } else {
@@ -1023,7 +1076,7 @@ canvas.addEventListener("pointerup", (event) => {
   if (g.mode === "erase" && g.removed.length) {
     remember(g.start);
     changed();
-    if (g.start === saved && byId("liveMode")?.checked && !stale && !pending) {
+    if (g.start === saved && !stale && !pending) {
       send("/ops/patch", { add: [], remove: g.removed });
     } else drain();
     return;
@@ -1134,14 +1187,16 @@ byId("shapesToggle")?.addEventListener("click", (e) => {
 
 for (const sw of document.querySelectorAll("#strokeSwatches .wb-swatch")) {
   sw.addEventListener("click", () => {
-    const color = sw.dataset.color;
-    byId("ink").value = color;
-    markSwatch(color);
-    applyPropToSelection({ color });
+    const mode = sw.dataset.color;
+    inkMode = mode;
+    if (mode !== "auto") byId("ink").value = mode;
+    markSwatch(mode);
+    applyPropToSelection({ color: currentInk() });
   });
 }
 
 byId("ink").addEventListener("input", (e) => {
+  inkMode = e.target.value;
   markSwatch(e.target.value);
   applyPropToSelection({ color: e.target.value });
 });
@@ -1156,20 +1211,11 @@ byId("fillColor").addEventListener("input", (e) => {
 
 for (const btn of document.querySelectorAll(".wb-width-btn")) {
   btn.addEventListener("click", () => {
-    const w = Number(btn.dataset.width);
-    byId("width").value = String(w);
-    byId("widthValue").textContent = `${w}px`;
-    markWidth(w);
-    applyPropToSelection({ width: w });
+    strokeWidthVal = Number(btn.dataset.width);
+    markWidth(strokeWidthVal);
+    applyPropToSelection({ width: strokeWidthVal });
   });
 }
-
-byId("width").addEventListener("input", (e) => {
-  const w = Number(e.target.value);
-  byId("widthValue").textContent = `${w}px`;
-  markWidth(w);
-  applyPropToSelection({ width: w });
-});
 
 byId("opacity").addEventListener("input", (e) => {
   const pct = Number(e.target.value);
@@ -1485,6 +1531,7 @@ roomActions = {
   clean: () => state === saved && !pending && !sending && !stale,
   isChatOpen: () => !dock.hidden && !byId("panelChat").hidden,
   connection: (status) => {
+    connState = status;
     if (status === "connected") {
       if (!stale) showBanner(null);
     } else if (status === "reconnecting") {
@@ -1492,6 +1539,7 @@ roomActions = {
     } else if (status === "revoked") {
       showBanner("Room closed — your session or board access changed.", "error");
     }
+    changed();
   },
   access: (allowed) => {
     editable = allowed;
@@ -1537,5 +1585,5 @@ ro.observe(stage);
 resizeCanvas();
 fitToScreen();
 selectTool(editable ? "pen" : "hand");
-markSwatch(byId("ink").value);
+markSwatch("auto");
 updateControls();

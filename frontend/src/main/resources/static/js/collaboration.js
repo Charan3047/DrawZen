@@ -257,6 +257,8 @@ export function startRoom(actions) {
   });
 
   stream.addEventListener("presence", (e) => {
+    // Any live presence frame proves the SSE stream is healthy — clear stale offline banners.
+    actions.connection?.("connected");
     const peers = JSON.parse(e.data);
     const currentNames = new Set(peers.filter((p) => p.tab !== tab).map((p) => p.name));
 
@@ -309,7 +311,9 @@ export function startRoom(actions) {
   });
 
   stream.onerror = () => {
-    actions.connection?.("reconnecting");
+    actions.connection?.(
+      stream.readyState === EventSource.CLOSED ? "revoked" : "reconnecting"
+    );
     const presenceEl = el("presence");
     if (presenceEl) presenceEl.textContent = "Reconnecting to room…";
   };

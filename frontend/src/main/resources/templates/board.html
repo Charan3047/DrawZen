@@ -20,8 +20,8 @@
       <svg th:replace="~{fragments/icons :: logo}"></svg>
     </a>
 
-    <h1 id="boardTitle" class="wb-board-title-text" th:text="${board.title}"
-        th:title="${board.title}">Untitled board</h1>
+    <h1 id="boardTitle" class="wb-board-title-text" tabindex="0" th:text="${board.title}"
+        th:title="${board.title + ' (read-only — no backend rename endpoint)'}">Untitled board</h1>
 
     <output id="status" class="wb-save-pill" role="status" data-state="saved">
       <span class="wb-save-dot" aria-hidden="true"></span>
@@ -154,9 +154,12 @@
 
         <!-- Shapes Flyout -->
         <div class="wb-flyout-anchor">
-          <button type="button" class="wb-tool-btn" id="shapesToggle"
+          <button type="button" class="wb-tool-btn wb-has-flyout" id="shapesToggle"
                   aria-label="Shapes (R)" title="Shapes (R)" aria-expanded="false">
             <svg th:replace="~{fragments/icons :: tool-rect}"></svg>
+            <svg class="wb-flyout-caret" viewBox="0 0 8 8" aria-hidden="true">
+              <path d="M8 2v6H2z" fill="currentColor"/>
+            </svg>
           </button>
           <div class="wb-flyout" id="shapesFlyout" data-open="false" role="group" aria-label="Shape tools">
             <button type="button" class="wb-tool-btn" data-tool="rectangle" aria-pressed="false"
@@ -164,7 +167,7 @@
               <svg th:replace="~{fragments/icons :: tool-rect}"></svg>
             </button>
             <button type="button" class="wb-tool-btn" data-tool="ellipse" aria-pressed="false"
-                    aria-label="Ellipse" title="Ellipse">
+                    aria-label="Circle / Ellipse" title="Circle / Ellipse">
               <svg th:replace="~{fragments/icons :: tool-ellipse}"></svg>
             </button>
             <button type="button" class="wb-tool-btn" data-tool="line" aria-pressed="false"
@@ -190,52 +193,61 @@
 
       <!-- Contextual Properties Panel (220px, shown for drawing tools or selection) -->
       <aside id="propsPanel" class="wb-props" aria-label="Tool and object properties" hidden>
+        <input id="bg" type="hidden" th:value="${board.background}">
+
         <div class="wb-prop-group">
-          <div class="wb-prop-label"><span>Stroke colour</span></div>
-          <div class="wb-swatches" id="strokeSwatches">
-            <button type="button" class="wb-swatch" data-color="#1E2028" style="background:#1E2028" aria-label="Charcoal"></button>
-            <button type="button" class="wb-swatch" data-color="#4F46E5" style="background:#4F46E5" aria-label="Indigo"></button>
-            <button type="button" class="wb-swatch" data-color="#0072B2" style="background:#0072B2" aria-label="Blue"></button>
-            <button type="button" class="wb-swatch" data-color="#009E73" style="background:#009E73" aria-label="Green"></button>
-            <button type="button" class="wb-swatch" data-color="#D55E00" style="background:#D55E00" aria-label="Vermilion"></button>
-            <button type="button" class="wb-swatch" data-color="#B91C1C" style="background:#B91C1C" aria-label="Red"></button>
-            <button type="button" class="wb-swatch" data-color="#E69F00" style="background:#E69F00" aria-label="Amber"></button>
-            <button type="button" class="wb-swatch" data-color="#CC79A7" style="background:#CC79A7" aria-label="Rose"></button>
-            <input id="ink" class="wb-swatch-custom" type="color" value="#1E2028" aria-label="Custom stroke colour">
+          <div class="wb-prop-label"><span>Colour</span></div>
+          <div class="wb-swatch-layout">
+            <div class="wb-swatches" id="strokeSwatches" role="group" aria-label="Stroke colours">
+              <button type="button" class="wb-swatch wb-swatch-auto" data-color="auto" aria-pressed="true"
+                      aria-label="Auto ink (black in light mode, white in dark mode)" title="Auto ink"></button>
+              <button type="button" class="wb-swatch" data-color="#4F46E5" style="background:#4F46E5" aria-label="Indigo"></button>
+              <button type="button" class="wb-swatch" data-color="#0072B2" style="background:#0072B2" aria-label="Blue"></button>
+              <button type="button" class="wb-swatch" data-color="#009E73" style="background:#009E73" aria-label="Green"></button>
+              <button type="button" class="wb-swatch" data-color="#D55E00" style="background:#D55E00" aria-label="Orange"></button>
+              <button type="button" class="wb-swatch" data-color="#DC2626" style="background:#DC2626" aria-label="Red"></button>
+              <button type="button" class="wb-swatch" data-color="#E69F00" style="background:#E69F00" aria-label="Amber"></button>
+              <button type="button" class="wb-swatch" data-color="#CC79A7" style="background:#CC79A7" aria-label="Rose"></button>
+            </div>
+            <label class="wb-swatch-plus" title="Custom colour" aria-label="Custom stroke colour">
+              <span aria-hidden="true">+</span>
+              <input id="ink" type="color" value="#1E2028" aria-label="Custom stroke colour">
+            </label>
           </div>
         </div>
 
-        <div class="wb-prop-group" id="fillGroup">
+        <div class="wb-prop-group" id="fillGroup" hidden>
           <div class="wb-prop-label">
             <span>Fill</span>
-            <label class="wb-live-check"><input type="checkbox" id="fillEnabled"> On</label>
+            <label class="wb-fill-toggle">
+              <input type="checkbox" id="fillEnabled">
+              <span>On</span>
+            </label>
           </div>
           <div class="d-flex align-items-center gap-2">
-            <input id="fillColor" class="wb-swatch-custom" type="color" value="#EEF2FF" aria-label="Fill colour">
-            <span class="wb-label-hint">Shapes &amp; notes</span>
+            <input id="fillColor" class="wb-fill-swatch" type="color" value="#EEF2FF" aria-label="Fill colour">
+            <span class="wb-prop-hint">Background fill colour</span>
           </div>
         </div>
 
         <div class="wb-prop-group">
           <div class="wb-prop-label">
             <span>Stroke width</span>
-            <span id="widthValue">4px</span>
           </div>
           <div class="wb-width-row" role="group" aria-label="Stroke width presets">
-            <button type="button" class="wb-width-btn" data-width="2" aria-pressed="false" aria-label="Thin 2px">
+            <button type="button" class="wb-width-btn" data-width="2" aria-pressed="false" aria-label="Thin 2px" title="Thin (2px)">
               <span class="wb-width-dot" style="width:4px;height:4px"></span>
             </button>
-            <button type="button" class="wb-width-btn" data-width="4" aria-pressed="true" aria-label="Medium 4px">
+            <button type="button" class="wb-width-btn" data-width="4" aria-pressed="true" aria-label="Medium 4px" title="Medium (4px)">
               <span class="wb-width-dot" style="width:7px;height:7px"></span>
             </button>
-            <button type="button" class="wb-width-btn" data-width="8" aria-pressed="false" aria-label="Thick 8px">
+            <button type="button" class="wb-width-btn" data-width="8" aria-pressed="false" aria-label="Thick 8px" title="Thick (8px)">
               <span class="wb-width-dot" style="width:11px;height:11px"></span>
             </button>
-            <button type="button" class="wb-width-btn" data-width="16" aria-pressed="false" aria-label="Bold 16px">
+            <button type="button" class="wb-width-btn" data-width="16" aria-pressed="false" aria-label="Bold 16px" title="Bold (16px)">
               <span class="wb-width-dot" style="width:15px;height:15px"></span>
             </button>
           </div>
-          <input id="width" class="wb-range" type="range" min="1" max="32" value="4" aria-label="Stroke width">
         </div>
 
         <div class="wb-prop-group">
@@ -246,20 +258,12 @@
           <input id="opacity" class="wb-range" type="range" min="15" max="100" value="100" aria-label="Opacity">
         </div>
 
-        <div class="wb-prop-group">
+        <div class="wb-prop-group" id="styleGroup">
           <div class="wb-prop-label"><span>Style</span></div>
           <div class="wb-seg" role="group" aria-label="Drawing style">
             <button type="button" class="wb-seg-btn" data-style="clean" aria-pressed="true">Clean</button>
             <button type="button" class="wb-seg-btn" data-style="hand" aria-pressed="false">Hand-drawn</button>
           </div>
-        </div>
-
-        <div class="wb-props-actions">
-          <label class="wb-live-check" title="Sync each stroke immediately">
-            <input id="liveMode" type="checkbox" checked> Live sync
-          </label>
-          <input id="bg" class="wb-swatch-custom" type="color" th:value="${board.background}"
-                 aria-label="Canvas background colour" title="Canvas background">
         </div>
       </aside>
 

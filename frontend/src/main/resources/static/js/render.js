@@ -309,8 +309,9 @@ export function paintObject(ctx, o, dark = false, images) {
     }
     if (o.type === "highlighter") {
       ctx.globalAlpha = Math.min(o.opacity ?? 0.35, 0.45);
-      ctx.lineCap = "square";
     }
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     if (!o.pressure || o.type === "highlighter") {
       if (p.length === 1) {
         ctx.beginPath();
