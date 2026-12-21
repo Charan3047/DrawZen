@@ -2,7 +2,7 @@
 
 A private, real-time collaborative whiteboard built with **Spring Boot 3**, **MySQL 8**, **Thymeleaf**, **Bootstrap 5 (served locally)**, and **plain JavaScript ES modules** — zero Node.js, zero bundlers, zero CDNs, and zero external font or icon services.
 
-Users can register, create private boards, invite collaborators by username or one-time link, sketch together with live presence cursors, annotate uploaded images, chat, save and restore checkpoints, switch between light and dark themes, and export high-resolution PNGs.
+Users can register, create private boards, invite collaborators by username, group link or single-use link, sketch together with live presence cursors, annotate uploaded images, chat, save and restore checkpoints, switch between light and dark themes, and export high-resolution PNGs.
 
 ---
 
@@ -27,10 +27,10 @@ Users can register, create private boards, invite collaborators by username or o
   - Stacked participant avatars (max 4 + `+N`), colour-blind-friendly 8-colour cursor palette, cursor name tags when 3+ participants are online
   - Connection banner & top-bar status pill synced to actual room state (`Saved`, `Saving…`, `Unsaved`, `Offline`)
   - Board **Chat**, **People**, and **History (checkpoints)** right dock (pushes canvas at `≥ 1280px`, overlays below that)
-  - Owner-managed **Share** dialog: invite by username, generate/copy/cancel 24-hour one-time links, change member roles (`Editor`, `Viewer`, `Remove`)
+  - Owner-managed **Share** dialog: invite by username, generate/copy/cancel 30-day group links or 7-day single-use links, change member roles (`Editor`, `Viewer`, `Remove`)
   - **Viewers** see no drawing palette — only a `View only` pill — and can still view, chat, and export PNG
 - **Persistence & conflict safety**
-  - MySQL 8 stores users, boards, memberships, one-time invite digests, chat messages, idempotency receipts, and checkpoints (latest 12 per board retained)
+  - MySQL 8 stores users, boards, memberships, invite digests, chat messages, idempotency receipts, and checkpoints (latest 12 per board retained)
   - Optimistic revision checks (`HTTP 409` on stale full save) and idempotent `requestId` retries preserve local drafts safely
 
 ---
@@ -146,7 +146,7 @@ java -jar .\backend\target\whiteboard.jar
 
 ## Testing & Verification Checklist
 
-- **Two-account collaboration:** Open a board in two separate browser profiles; invite by username or create a 24-hour one-time link; confirm live strokes, chat unread badge, and cursor presence (name tags appear with 3+ participants online).
+- **Two-account collaboration:** Open a board in two separate browser profiles; invite by username or create a group link; confirm live strokes, chat unread badge, and cursor presence (name tags appear with 3+ participants online).
 - **Image annotation:** Click `I`, drag & drop an image, or paste a screenshot (`Ctrl+V`); lock it and annotate with Pen, Highlighter, Arrow, Text, and Sticky notes.
 - **Role enforcement:** Verify viewers see `View only`, cannot draw/restore/manage access, and can still chat and export PNG.
 - **Checkpoints & recovery:** Save a checkpoint, edit and save, then restore the checkpoint (latest 12 retained per board).

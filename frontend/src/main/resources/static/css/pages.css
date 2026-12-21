@@ -433,3 +433,27 @@
     padding: var(--wb-space-3);
   }
 }
+
+.wb-auth-page {
+  background-image: radial-gradient(ellipse at 5% 5%,#8566ff36,transparent 52%),
+    radial-gradient(ellipse at 90% 85%,#00bba62e,transparent 52%),
+    radial-gradient(#9086c144 1px,transparent 1px);
+  background-size: auto,auto,22px 22px;
+}
+.wb-auth-card, .wb-board-card, .wb-new-board-card { border-radius: 22px; }
+.wb-auth-card { box-shadow: 0 20px 70px #30225c1f; }
+.wb-dash-header {
+  background: radial-gradient(circle at 93% -35%,#7edfe744 0 18%,transparent 18.3%),
+    radial-gradient(circle at 77% 210%,#be94ff55 0 33%,transparent 33.3%),
+    linear-gradient(112deg,#252050,#4c3ac0 60%,#215fa7);
+  border-radius: 24px;
+  padding: clamp(22px,4vw,44px);
+  gap: 20px;
+  flex-wrap: wrap;
+  box-shadow: 0 12px 32px #39259421;
+}
+.wb-dash-header .wb-page-title { color: white; font-size: clamp(1.9rem,4vw,2.7rem); letter-spacing:-.045em; }
+.wb-dash-header :is(.wb-page-subtitle,.wb-board-count) { color:#eeecff; }
+.wb-new-board-card { background:linear-gradient(135deg,var(--wb-accent-soft),var(--wb-surface)); }
+.wb-new-board-plus { background:linear-gradient(140deg,#7958fa,#4335bc); color:white; border-radius:16px; }
+.wb-board-card:hover { transform:translateY(-3px); }

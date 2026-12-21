@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${board.title})}"></head>
+<body class="wb-board-body">
+<link rel="stylesheet" th:href="@{/css/board.css}">
+
+<div class="wb-board-shell" id="workspace"
+     th:data-invite="@{/invite/}"
+     th:data-revision="${board.revision}"
+     th:data-editable="${editable}"
+     th:data-owner="${owner}"
+     th:data-save="@{/api/boards/{id}/save(id=${board.id})}">
+
+  <textarea hidden id="drawing" th:text="${board.drawing}"></textarea>
+
+  <!-- 48px Top Bar -->
+  <header class="wb-board-topbar">
+    <a class="wb-board-logo-link" th:href="@{/dashboard}"
+       aria-label="Back to dashboard" title="Back to dashboard">
+      <svg th:replace="~{fragments/icons :: logo}"></svg>
+    </a>
+
+    <h1 id="boardTitle" class="wb-board-title-text" tabindex="0" th:text="${board.title}"
+        th:title="${board.title}">Untitled board</h1>
+
+    <output id="status" class="wb-save-pill" role="status" data-state="saved">
+      <span class="wb-save-dot" aria-hidden="true"></span>
+      <span id="statusText" th:text="${editable ? 'Saved' : 'View only'}">Saved</span>
+    </output>
+
+    <div class="wb-topbar-spacer"></div>
+
+    <!-- Stacked participant avatars (max 4 + "+N") -->
+    <div id="avatarStack" class="wb-avatar-stack" aria-label="Participants online"></div>
+
+    <!-- Single primary button: Share -->
+    <button type="button" class="wb-btn wb-btn-primary wb-btn-sm"
+            data-dialog-open="shareDialog" aria-label="Share board">
+      <svg th:replace="~{fragments/icons :: share}"></svg>
+      <span>Share</span>
+    </button>
+
+    <!-- Chat dock toggle with unread badge -->
+    <div class="wb-btn-badge-wrap">
+      <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="dockToggle"
+              aria-label="Toggle chat and people panel" title="Chat &amp; People"
+              aria-expanded="false" aria-controls="rightDock">
+        <svg th:replace="~{fragments/icons :: chat}"></svg>
+      </button>
+      <span id="chatBadge" class="wb-badge-dot" hidden aria-live="polite">0</span>
+    </div>
+
+    <!-- Theme toggle -->
+    <button type="button" class="wb-icon-btn wb-icon-btn-sm" data-theme-toggle
+            aria-label="Switch theme" title="Switch theme">
+      <svg th:replace="~{fragments/icons :: sun}"></svg>
+      <svg th:replace="~{fragments/icons :: moon}"></svg>
+    </button>
+
+    <!-- Overflow menu -->
+    <div class="wb-menu-anchor">
+      <button type="button" class="wb-icon-btn wb-icon-btn-sm" data-menu-toggle
+              aria-haspopup="menu" aria-expanded="false" aria-label="Board menu">
+        <svg th:replace="~{fragments/icons :: more}"></svg>
+      </button>
+      <div class="wb-menu" data-menu data-open="false" role="menu">
+        <button type="button" class="wb-menu-item" role="menuitem" id="export">
+          <svg th:replace="~{fragments/icons :: download}"></svg>
+          <span>Export PNG</span>
+        </button>
+        <button type="button" class="wb-menu-item" role="menuitem" id="openHistoryBtn">
+          <svg th:replace="~{fragments/icons :: history}"></svg>
+          <span>Checkpoints</span>
+        </button>
+        <button type="button" class="wb-menu-item" role="menuitem" data-dialog-open="shortcutsDialog">
+          <svg th:replace="~{fragments/icons :: keyboard}"></svg>
+          <span>Keyboard shortcuts</span>
+        </button>
+        <th:block th:if="${editable}">
+          <div class="wb-menu-divider" role="separator"></div>
+          <button type="button" class="wb-menu-item" role="menuitem" id="save">
+            <svg th:replace="~{fragments/icons :: check}"></svg>
+            <span>Save now (Ctrl+S)</span>
+          </button>
+          <button type="button" class="wb-menu-item wb-menu-item-danger" role="menuitem" id="clear">
+            <svg th:replace="~{fragments/icons :: trash}"></svg>
+            <span>Clear board</span>
+          </button>
+        </th:block>
+        <div class="wb-menu-divider" role="separator"></div>
+        <a class="wb-menu-item" role="menuitem" th:href="@{/dashboard}">
+          <svg th:replace="~{fragments/icons :: arrow-left}"></svg>
+          <span>Back to dashboard</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 32px Connection / Conflict Banner -->
+  <div id="connBanner" class="wb-conn-banner" role="alert" hidden>
+    <svg th:replace="~{fragments/icons :: alert}"></svg>
+    <span id="connBannerText">Offline — reconnecting to room…</span>
+  </div>
+
+  <!-- Main Workspace Area -->
+  <div class="wb-workspace-body">
+    <main class="wb-canvas-stage" id="stage">
+      <div id="cursors" aria-hidden="true"></div>
+      <canvas id="canvas" aria-label="Whiteboard drawing surface"></canvas>
+
+      <!-- Blank board hint -->
+      <div id="emptyHint" class="wb-empty-hint" hidden>
+        Draw with <kbd class="wb-kbd">P</kbd>, add a shape with <kbd class="wb-kbd">R</kbd> or drop an image
+      </div>
+
+      <!-- Drag-and-drop image overlay -->
+      <div id="dropOverlay" class="wb-drop-overlay" hidden aria-hidden="true">
+        <div class="wb-drop-card">
+          <svg th:replace="~{fragments/icons :: tool-image}"></svg>
+          <strong>Drop image to annotate</strong>
+          <span>PNG, JPG, WebP or GIF · auto-resized for fast sync</span>
+        </div>
+      </div>
+
+      <input id="imageInput" type="file" accept="image/*" hidden aria-label="Upload image to annotate">
+
+      <!-- Inline text / sticky-note editor -->
+      <textarea id="inlineEditor" class="wb-inline-editor" hidden
+                aria-label="Edit text or sticky note"></textarea>
+
+      <!-- Viewer "View only" pill (shown when !editable) -->
+      <div id="viewOnlyPill" class="wb-view-only-pill" th:hidden="${editable}">
+        <svg th:replace="~{fragments/icons :: lock}"></svg>
+        <span>View only</span>
+      </div>
+
+      <!-- Floating Left Tool Palette (56px wide) -->
+      <fieldset id="tools" class="wb-palette" aria-label="Drawing tools"
+                th:hidden="${!editable}" th:disabled="${!editable}">
+        <button type="button" class="wb-tool-btn" data-tool="select" aria-pressed="false"
+                aria-label="Select (V)" title="Select (V)">
+          <svg th:replace="~{fragments/icons :: tool-select}"></svg>
+        </button>
+        <button type="button" class="wb-tool-btn" data-tool="hand" aria-pressed="false"
+                aria-label="Hand pan (H)" title="Hand / Pan (H or hold Space)">
+          <svg th:replace="~{fragments/icons :: tool-hand}"></svg>
+        </button>
+
+        <div class="wb-tool-sep" role="separator"></div>
+
+        <button type="button" class="wb-tool-btn" data-tool="pen" aria-pressed="true"
+                aria-label="Pen (P)" title="Pen (P)">
+          <svg th:replace="~{fragments/icons :: tool-pen}"></svg>
+        </button>
+        <button type="button" class="wb-tool-btn" data-tool="highlighter" aria-pressed="false"
+                aria-label="Highlighter" title="Highlighter">
+          <svg th:replace="~{fragments/icons :: tool-highlighter}"></svg>
+        </button>
+        <button type="button" class="wb-tool-btn" data-tool="eraser" aria-pressed="false"
+                aria-label="Eraser (E)" title="Eraser (E)">
+          <svg th:replace="~{fragments/icons :: tool-eraser}"></svg>
+        </button>
+
+        <div class="wb-tool-sep" role="separator"></div>
+
+        <!-- Shapes Flyout -->
+        <div class="wb-flyout-anchor">
+          <button type="button" class="wb-tool-btn wb-has-flyout" id="shapesToggle"
+                  aria-label="Shapes (R)" title="Shapes (R)" aria-expanded="false">
+            <svg th:replace="~{fragments/icons :: tool-rect}"></svg>
+            <svg class="wb-flyout-caret" viewBox="0 0 8 8" aria-hidden="true">
+              <path d="M8 2v6H2z" fill="currentColor"/>
+            </svg>
+          </button>
+          <div class="wb-flyout" id="shapesFlyout" data-open="false" role="group" aria-label="Shape tools">
+            <button type="button" class="wb-tool-btn" data-tool="rectangle" aria-pressed="false"
+                    aria-label="Rectangle (R)" title="Rectangle (R)">
+              <svg th:replace="~{fragments/icons :: tool-rect}"></svg>
+            </button>
+            <button type="button" class="wb-tool-btn" data-tool="ellipse" aria-pressed="false"
+                    aria-label="Circle / Ellipse" title="Circle / Ellipse">
+              <svg th:replace="~{fragments/icons :: tool-ellipse}"></svg>
+            </button>
+            <button type="button" class="wb-tool-btn" data-tool="line" aria-pressed="false"
+                    aria-label="Line" title="Line">
+              <svg th:replace="~{fragments/icons :: tool-line}"></svg>
+            </button>
+            <button type="button" class="wb-tool-btn" data-tool="arrow" aria-pressed="false"
+                    aria-label="Arrow" title="Arrow">
+              <svg th:replace="~{fragments/icons :: tool-arrow}"></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="wb-tool-btn" data-tool="text" aria-pressed="false"
+                aria-label="Text (T)" title="Text (T)">
+          <svg th:replace="~{fragments/icons :: tool-text}"></svg>
+        </button>
+        <button type="button" class="wb-tool-btn" data-tool="note" aria-pressed="false"
+                aria-label="Sticky note (N)" title="Sticky note (N)">
+          <svg th:replace="~{fragments/icons :: tool-note}"></svg>
+        </button>
+        <button type="button" class="wb-tool-btn" id="imageToolBtn"
+                aria-label="Add image to annotate (I)" title="Add image to annotate (I) · or drag &amp; drop / Ctrl+V">
+          <svg th:replace="~{fragments/icons :: tool-image}"></svg>
+        </button>
+      </fieldset>
+
+      <!-- Contextual Properties Panel (220px, shown for drawing tools or selection) -->
+      <aside id="propsPanel" class="wb-props" aria-label="Tool and object properties" hidden>
+        <input id="bg" type="hidden" th:value="${board.background}">
+
+        <div class="wb-prop-group">
+          <div class="wb-prop-label">
+            <span>Colour</span>
+            <button type="button" class="wb-props-close" id="propsClose" aria-label="Close properties panel" title="Close">×</button>
+          </div>
+          <div class="wb-swatch-layout">
+            <div class="wb-swatches" id="strokeSwatches" role="group" aria-label="Stroke colours">
+              <button type="button" class="wb-swatch wb-swatch-auto" data-color="auto" aria-pressed="true"
+                      aria-label="Auto ink (black in light mode, white in dark mode)" title="Auto ink"></button>
+              <button type="button" class="wb-swatch" data-color="#4F46E5" style="background:#4F46E5" aria-label="Indigo"></button>
+              <button type="button" class="wb-swatch" data-color="#0072B2" style="background:#0072B2" aria-label="Blue"></button>
+              <button type="button" class="wb-swatch" data-color="#009E73" style="background:#009E73" aria-label="Green"></button>
+              <button type="button" class="wb-swatch" data-color="#D55E00" style="background:#D55E00" aria-label="Orange"></button>
+              <button type="button" class="wb-swatch" data-color="#DC2626" style="background:#DC2626" aria-label="Red"></button>
+              <button type="button" class="wb-swatch" data-color="#E69F00" style="background:#E69F00" aria-label="Amber"></button>
+              <button type="button" class="wb-swatch" data-color="#CC79A7" style="background:#CC79A7" aria-label="Rose"></button>
+            </div>
+            <label class="wb-swatch-plus" title="Custom colour" aria-label="Custom stroke colour">
+              <span aria-hidden="true">+</span>
+              <input id="ink" type="color" value="#1E2028" aria-label="Custom stroke colour">
+            </label>
+          </div>
+        </div>
+
+        <div class="wb-prop-group" id="fillGroup" hidden>
+          <div class="wb-prop-label">
+            <span>Fill</span>
+            <label class="wb-fill-toggle">
+              <input type="checkbox" id="fillEnabled">
+              <span>On</span>
+            </label>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <input id="fillColor" class="wb-fill-swatch" type="color" value="#EEF2FF" aria-label="Fill colour">
+            <span class="wb-prop-hint">Background fill colour</span>
+          </div>
+        </div>
+
+        <div class="wb-prop-group">
+          <div class="wb-prop-label">
+            <span>Stroke width</span>
+          </div>
+          <div class="wb-width-row" role="group" aria-label="Stroke width presets">
+            <button type="button" class="wb-width-btn" data-width="2" aria-pressed="false" aria-label="Thin 2px" title="Thin (2px)">
+              <span class="wb-width-dot" style="width:4px;height:4px"></span>
+            </button>
+            <button type="button" class="wb-width-btn" data-width="4" aria-pressed="true" aria-label="Medium 4px" title="Medium (4px)">
+              <span class="wb-width-dot" style="width:7px;height:7px"></span>
+            </button>
+            <button type="button" class="wb-width-btn" data-width="8" aria-pressed="false" aria-label="Thick 8px" title="Thick (8px)">
+              <span class="wb-width-dot" style="width:11px;height:11px"></span>
+            </button>
+            <button type="button" class="wb-width-btn" data-width="16" aria-pressed="false" aria-label="Bold 16px" title="Bold (16px)">
+              <span class="wb-width-dot" style="width:15px;height:15px"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="wb-prop-group">
+          <div class="wb-prop-label">
+            <span>Opacity</span>
+            <span id="opacityValue">100%</span>
+          </div>
+          <input id="opacity" class="wb-range" type="range" min="15" max="100" value="100" aria-label="Opacity">
+        </div>
+
+        <div class="wb-prop-group" id="styleGroup">
+          <div class="wb-prop-label"><span>Style</span></div>
+          <div class="wb-seg" role="group" aria-label="Drawing style">
+            <button type="button" class="wb-seg-btn" data-style="clean" aria-pressed="true">Clean</button>
+            <button type="button" class="wb-seg-btn" data-style="hand" aria-pressed="false">Hand-drawn</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Selection Mini-Toolbar (above selected object) -->
+      <div id="miniBar" class="wb-mini-bar" role="toolbar" aria-label="Selected object actions" hidden>
+        <input id="miniColor" class="wb-mini-color" type="color" aria-label="Change colour" title="Colour">
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="miniDup"
+                aria-label="Duplicate (Ctrl+D)" title="Duplicate (Ctrl+D)">
+          <svg th:replace="~{fragments/icons :: copy}"></svg>
+        </button>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="miniLock"
+                aria-label="Lock or unlock" title="Lock / Unlock">
+          <svg th:replace="~{fragments/icons :: lock}"></svg>
+        </button>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="miniDel"
+                aria-label="Delete" title="Delete (Del)" style="color:var(--wb-danger)">
+          <svg th:replace="~{fragments/icons :: trash}"></svg>
+        </button>
+      </div>
+
+      <!-- Bottom-Left Floating Bar (Undo, Redo, Zoom, Fit) -->
+      <div class="wb-bottom-bar" role="toolbar" aria-label="History and zoom controls">
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="undo"
+                aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)" disabled>
+          <svg th:replace="~{fragments/icons :: undo}"></svg>
+        </button>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="redo"
+                aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)" disabled>
+          <svg th:replace="~{fragments/icons :: redo}"></svg>
+        </button>
+        <div class="wb-bottom-sep" role="separator"></div>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="zoomOut"
+                aria-label="Zoom out" title="Zoom out (-)">
+          <svg th:replace="~{fragments/icons :: minus}"></svg>
+        </button>
+        <button type="button" class="wb-zoom-readout" id="zoomReset"
+                aria-label="Reset zoom to 100%" title="Reset zoom (Ctrl+0)">100%</button>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="zoomIn"
+                aria-label="Zoom in" title="Zoom in (+)">
+          <svg th:replace="~{fragments/icons :: plus}"></svg>
+        </button>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="fitScreen"
+                aria-label="Fit to screen" title="Fit to screen">
+          <svg th:replace="~{fragments/icons :: fit}"></svg>
+        </button>
+      </div>
+    </main>
+
+    <!-- Right Chat / People / Checkpoints Dock (320px, closed by default) -->
+    <aside id="rightDock" class="wb-dock" aria-label="Room panel" hidden>
+      <div class="wb-dock-header">
+        <div class="wb-dock-tabs" role="tablist">
+          <button type="button" class="wb-dock-tab" role="tab" data-tab="chat"
+                  aria-selected="true" aria-controls="panelChat">Chat</button>
+          <button type="button" class="wb-dock-tab" role="tab" data-tab="people"
+                  aria-selected="false" aria-controls="panelPeople">People <span id="peopleCount">1</span></button>
+          <button type="button" class="wb-dock-tab" role="tab" data-tab="history"
+                  aria-selected="false" aria-controls="panelHistory">History</button>
+        </div>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="dockClose"
+                aria-label="Close panel">
+          <svg th:replace="~{fragments/icons :: close}"></svg>
+        </button>
+      </div>
+
+      <section id="panelChat" class="wb-dock-panel" role="tabpanel">
+        <ol id="messages" class="wb-chat-list" aria-live="polite" aria-label="Chat messages"></ol>
+        <form id="chatForm" class="wb-chat-form">
+          <input id="message" class="wb-input" maxlength="2000" required
+                 placeholder="Write a message…" aria-label="Chat message" autocomplete="off">
+          <button type="submit" class="wb-btn wb-btn-primary">Send</button>
+        </form>
+      </section>
+
+      <section id="panelPeople" class="wb-dock-panel" role="tabpanel" hidden>
+        <p id="presence" class="wb-label-hint mb-2" aria-live="polite">Connecting to room…</p>
+        <ul id="peopleList" class="wb-people-list"></ul>
+      </section>
+
+      <section id="panelHistory" class="wb-dock-panel" role="tabpanel" hidden>
+        <div class="d-flex gap-2 mb-3">
+          <button type="button" id="checkpoint" class="wb-btn wb-btn-primary wb-btn-sm flex-grow-1"
+                  th:disabled="${!editable}">Save checkpoint</button>
+          <button type="button" id="refresh" class="wb-btn wb-btn-secondary wb-btn-sm">Refresh</button>
+        </div>
+        <ul id="versions" class="wb-version-list"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Right-Click Context Menu -->
+  <div id="ctxMenu" class="wb-ctx-menu" role="menu" hidden>
+    <button type="button" class="wb-menu-item" role="menuitem" data-ctx="duplicate">Duplicate</button>
+    <button type="button" class="wb-menu-item" role="menuitem" data-ctx="lock">Lock / Unlock</button>
+    <button type="button" class="wb-menu-item" role="menuitem" data-ctx="front">Bring to front</button>
+    <button type="button" class="wb-menu-item" role="menuitem" data-ctx="back">Send to back</button>
+    <div class="wb-menu-divider" role="separator"></div>
+    <button type="button" class="wb-menu-item wb-menu-item-danger" role="menuitem" data-ctx="delete">Delete</button>
+    <div class="wb-menu-divider" role="separator"></div>
+    <button type="button" class="wb-menu-item" role="menuitem" data-ctx="fit">Fit to screen</button>
+    <button type="button" class="wb-menu-item" role="menuitem" data-ctx="export">Export PNG</button>
+  </div>
+
+  <!-- Share Dialog -->
+  <div class="wb-dialog-backdrop" id="shareDialog" data-open="false" aria-hidden="true"
+       role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <div class="wb-dialog">
+      <div class="wb-dialog-header">
+        <h2 class="wb-dialog-title" id="shareTitle">Share board</h2>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm"
+                data-dialog-close aria-label="Close share dialog">
+          <svg th:replace="~{fragments/icons :: close}"></svg>
+        </button>
+      </div>
+
+      <th:block th:if="${owner}">
+        <div class="wb-share-section">
+          <form id="memberForm" class="wb-share-row">
+            <input class="wb-input" name="username" required maxlength="32"
+                   placeholder="Invite by username…" aria-label="Username to invite">
+            <select class="wb-select-sm" name="role" aria-label="Access role">
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+            <button type="submit" class="wb-btn wb-btn-primary wb-btn-sm">Invite</button>
+          </form>
+        </div>
+
+        <div class="wb-share-section">
+          <div class="wb-prop-label"><span>Invitation link</span></div>
+          <p class="wb-label-hint m-0">Group links work for multiple friends for 30 days. Single-use links admit one person within 7 days.</p>
+          <form id="linkForm" class="wb-share-row">
+            <select class="wb-select-sm" name="group" aria-label="Invitation type">
+              <option value="true">Group · 30 days</option>
+              <option value="false">One person · 7 days</option>
+            </select>
+            <select class="wb-select-sm" name="role" aria-label="Link role">
+              <option value="viewer">Can view</option>
+              <option value="editor">Can edit</option>
+            </select>
+            <button type="submit" class="wb-btn wb-btn-secondary wb-btn-sm">Create link</button>
+            <button type="button" id="cancelLinks" class="wb-btn wb-btn-ghost wb-btn-sm">Cancel all</button>
+          </form>
+          <div class="wb-share-row">
+            <input id="inviteUrl" readonly class="wb-input" placeholder="No active link generated">
+            <button type="button" id="copyLink" class="wb-btn wb-btn-secondary wb-btn-sm"
+                    aria-label="Copy invitation link">
+              <svg th:replace="~{fragments/icons :: copy}"></svg>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="wb-share-section">
+          <div class="wb-prop-label"><span>Current members</span></div>
+          <ul id="members" class="wb-member-list"></ul>
+        </div>
+      </th:block>
+
+      <div th:unless="${owner}" class="wb-share-section">
+        <p class="wb-label-hint m-0">
+          Only the board owner can invite collaborators, create links, or change roles.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Dialog (?) -->
+  <div class="wb-dialog-backdrop" id="shortcutsDialog" data-open="false" aria-hidden="true"
+       role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+    <div class="wb-dialog">
+      <div class="wb-dialog-header">
+        <h2 class="wb-dialog-title" id="shortcutsTitle">Keyboard shortcuts</h2>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm"
+                data-dialog-close aria-label="Close shortcuts dialog">
+          <svg th:replace="~{fragments/icons :: close}"></svg>
+        </button>
+      </div>
+      <div class="wb-shortcut-grid">
+        <span>Select tool</span><kbd class="wb-kbd">V</kbd>
+        <span>Hand / Pan tool</span><span><kbd class="wb-kbd">H</kbd> or hold <kbd class="wb-kbd">Space</kbd></span>
+        <span>Pen tool</span><kbd class="wb-kbd">P</kbd>
+        <span>Eraser tool</span><kbd class="wb-kbd">E</kbd>
+        <span>Rectangle</span><kbd class="wb-kbd">R</kbd>
+        <span>Text tool</span><kbd class="wb-kbd">T</kbd>
+        <span>Sticky note</span><kbd class="wb-kbd">N</kbd>
+        <span>Add image to annotate</span><span><kbd class="wb-kbd">I</kbd> / <kbd class="wb-kbd">Ctrl+V</kbd></span>
+        <span>Undo / Redo</span><span><kbd class="wb-kbd">Ctrl+Z</kbd> / <kbd class="wb-kbd">Ctrl+Y</kbd></span>
+        <span>Save board</span><kbd class="wb-kbd">Ctrl+S</kbd>
+        <span>Duplicate selected</span><kbd class="wb-kbd">Ctrl+D</kbd>
+        <span>Delete selected</span><kbd class="wb-kbd">Del</kbd>
+        <span>Zoom in / out / reset</span><span><kbd class="wb-kbd">+</kbd> <kbd class="wb-kbd">-</kbd> <kbd class="wb-kbd">Ctrl+0</kbd></span>
+        <span>Open this guide</span><kbd class="wb-kbd">?</kbd>
+      </div>
+    </div>
+  </div>
+
+  <output id="activity" class="wb-toast" role="status" data-show="false"></output>
+</div>
+
+<script type="module" th:src="@{/js/canvas.js}"></script>
+</body>
+</html>

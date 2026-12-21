@@ -1,0 +1,188 @@
+/* ==========================================================================
+   WhiteBoard Design Tokens
+   Single source of truth for colours, spacing (8px grid), radii, shadows,
+   typography, z-index layers, transitions, and light/dark themes.
+   Bootstrap 5 stays as the base and is tuned via CSS custom properties.
+   ========================================================================== */
+
+:root {
+  /* --- Font stacks (system only, zero external fonts) --- */
+  --wb-font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --wb-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  /* --- Type scale (12, 14, 16, 20, 28) --- */
+  --wb-text-xs: 0.75rem;    /* 12px */
+  --wb-text-sm: 0.875rem;   /* 14px */
+  --wb-text-md: 1rem;       /* 16px */
+  --wb-text-lg: 1.25rem;    /* 20px */
+  --wb-text-xl: 1.75rem;    /* 28px */
+
+  /* --- Spacing scale on an 8px grid --- */
+  --wb-space-1: 0.5rem;     /*  8px */
+  --wb-space-2: 1rem;       /* 16px */
+  --wb-space-3: 1.5rem;     /* 24px */
+  --wb-space-4: 2rem;       /* 32px */
+  --wb-space-5: 2.5rem;     /* 40px */
+  --wb-space-6: 3rem;       /* 48px */
+  --wb-space-8: 4rem;       /* 64px */
+  --wb-space-half: 0.25rem; /*  4px (fine alignment) */
+  --wb-space-1h: 0.75rem;   /* 12px (compact control padding) */
+
+  /* --- Border radii (8, 12, 16) --- */
+  --wb-radius-sm: 8px;
+  --wb-radius-md: 12px;
+  --wb-radius-lg: 16px;
+  --wb-radius-pill: 9999px;
+
+  /* --- Z-index layers --- */
+  --wb-z-canvas: 1;
+  --wb-z-chrome: 20;
+  --wb-z-dock: 30;
+  --wb-z-topbar: 40;
+  --wb-z-dropdown: 50;
+  --wb-z-modal: 60;
+  --wb-z-toast: 70;
+
+  /* --- Transitions --- */
+  --wb-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --wb-duration: 150ms;
+  --wb-transition: var(--wb-duration) var(--wb-ease);
+
+  /* --- Layout dimensions --- */
+  --wb-topbar-h: 56px;
+  --wb-board-topbar-h: 48px;
+  --wb-palette-w: 56px;
+  --wb-props-w: 220px;
+  --wb-chat-w: 320px;
+
+  /* --- 8-colour colour-blind-friendly cursor palette (Okabe–Ito inspired) --- */
+  --wb-cursor-1: #0072B2; /* Blue */
+  --wb-cursor-2: #D55E00; /* Vermilion */
+  --wb-cursor-3: #009E73; /* Bluish green */
+  --wb-cursor-4: #CC79A7; /* Reddish purple */
+  --wb-cursor-5: #E69F00; /* Orange */
+  --wb-cursor-6: #56B4E9; /* Sky blue */
+  --wb-cursor-7: #6A4C93; /* Deep violet */
+  --wb-cursor-8: #8C6D1F; /* Ochre */
+
+  /* --- Light theme (default) --- */
+  --wb-canvas-bg: #F7F6F2;           /* Warm off-white */
+  --wb-canvas-dot: #D4D1C7;
+  --wb-bg: #F4F3EF;
+  --wb-surface: #FFFFFF;
+  --wb-surface-subtle: #F0EFEA;
+  --wb-surface-hover: #E9E8E2;
+  --wb-border: #DCDAD2;
+  --wb-border-strong: #C2BFB5;
+
+  --wb-text: #1E2028;                /* > 15:1 on #FFFFFF */
+  --wb-text-muted: #555966;          /* > 6.8:1 on #FFFFFF */
+  --wb-text-subtle: #646877;         /* > 5.4:1 on #FFFFFF */
+
+  --wb-accent: #4F46E5;              /* Calm indigo */
+  --wb-accent-hover: #4338CA;
+  --wb-accent-soft: #EEF2FF;
+  --wb-accent-text: #3730A3;         /* > 8.1:1 on #EEF2FF */
+  --wb-on-accent: #FFFFFF;
+
+  --wb-success: #047857;
+  --wb-success-soft: #ECFDF5;
+  --wb-success-border: #A7F3D0;
+
+  --wb-warning: #B45309;
+  --wb-warning-soft: #FFFBEB;
+  --wb-warning-border: #FDE68A;
+
+  --wb-danger: #B91C1C;
+  --wb-danger-hover: #991B1B;
+  --wb-danger-soft: #FEF2F2;
+  --wb-danger-border: #FECACA;
+
+  --wb-info: #1D4ED8;
+  --wb-info-soft: #EFF6FF;
+  --wb-info-border: #BFDBFE;
+
+  --wb-focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.35);
+
+  --wb-shadow-soft: 0 1px 2px rgba(17, 24, 39, 0.05),
+    0 4px 12px rgba(17, 24, 39, 0.06);
+  --wb-shadow-floating: 0 2px 6px rgba(17, 24, 39, 0.06),
+    0 12px 28px rgba(17, 24, 39, 0.12);
+  --wb-shadow-card-hover: 0 4px 10px rgba(17, 24, 39, 0.06),
+    0 14px 30px rgba(17, 24, 39, 0.10);
+
+  color-scheme: light;
+
+  /* --- Bootstrap 5 variable bridges --- */
+  --bs-body-font-family: var(--wb-font-sans);
+  --bs-body-font-size: var(--wb-text-sm);
+  --bs-body-bg: var(--wb-bg);
+  --bs-body-color: var(--wb-text);
+  --bs-border-color: var(--wb-border);
+  --bs-border-radius: var(--wb-radius-sm);
+  --bs-border-radius-sm: var(--wb-radius-sm);
+  --bs-border-radius-lg: var(--wb-radius-md);
+  --bs-primary: var(--wb-accent);
+  --bs-primary-rgb: 79, 70, 229;
+  --bs-link-color: var(--wb-accent);
+  --bs-link-hover-color: var(--wb-accent-hover);
+}
+
+/* --- Dark theme --- */
+[data-theme="dark"] {
+  --wb-canvas-bg: #16171B;           /* Deep charcoal */
+  --wb-canvas-dot: #2B2E36;
+  --wb-bg: #121317;
+  --wb-surface: #1C1E24;
+  --wb-surface-subtle: #242730;
+  --wb-surface-hover: #2C303B;
+  --wb-border: #313541;
+  --wb-border-strong: #454B5C;
+
+  --wb-text: #F2F3F7;                /* > 14:1 on #1C1E24 */
+  --wb-text-muted: #B4B8C5;          /* > 8.1:1 on #1C1E24 */
+  --wb-text-subtle: #9BA0B0;         /* > 6.1:1 on #1C1E24 */
+
+  --wb-accent: #818CF8;              /* Calm soft indigo */
+  --wb-accent-hover: #A5B4FC;
+  --wb-accent-soft: #262947;
+  --wb-accent-text: #C7D2FE;         /* > 8.6:1 on #262947 */
+  --wb-on-accent: #121317;           /* > 6.8:1 on #818CF8 */
+
+  --wb-success: #6EE7B7;
+  --wb-success-soft: #132A23;
+  --wb-success-border: #1F4E3F;
+
+  --wb-warning: #FCD34D;
+  --wb-warning-soft: #2E2311;
+  --wb-warning-border: #594119;
+
+  --wb-danger: #FCA5A5;
+  --wb-danger-hover: #FECACA;
+  --wb-danger-soft: #2E171A;
+  --wb-danger-border: #5C282E;
+
+  --wb-info: #93C5FD;
+  --wb-info-soft: #172338;
+  --wb-info-border: #253C63;
+
+  --wb-focus-ring: 0 0 0 3px rgba(129, 140, 248, 0.45);
+
+  --wb-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 4px 14px rgba(0, 0, 0, 0.32);
+  --wb-shadow-floating: 0 2px 8px rgba(0, 0, 0, 0.45),
+    0 16px 36px rgba(0, 0, 0, 0.52);
+  --wb-shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.45),
+    0 16px 34px rgba(0, 0, 0, 0.48);
+
+  color-scheme: dark;
+
+  --bs-primary-rgb: 129, 140, 248;
+  --bs-body-bg: var(--wb-bg);
+  --bs-body-color: var(--wb-text);
+  --bs-border-color: var(--wb-border);
+  --bs-link-color: var(--wb-accent);
+  --bs-link-hover-color: var(--wb-accent-hover);
+}

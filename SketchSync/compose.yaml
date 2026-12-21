@@ -1,0 +1,45 @@
+name: whiteboard
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: whiteboard
+      MYSQL_USER: whiteboard
+      MYSQL_PASSWORD: ${WHITEBOARD_DB_PASSWORD:?Create .env using the startup script}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - whiteboard-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 4s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+    restart: unless-stopped
+  app:
+    image: eclipse-temurin:21-jre
+    working_dir: /opt/whiteboard
+    user: "10001:10001"
+    command: ["java","-jar","whiteboard.jar"]
+    volumes:
+      - ./backend/target/whiteboard.jar:/opt/whiteboard/whiteboard.jar:ro
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      DB_URL: "jdbc:mysql://mysql:3306/whiteboard?characterEncoding=UTF-8&connectionTimeZone=UTC"
+      DB_USER: whiteboard
+      DB_PASSWORD: ${WHITEBOARD_DB_PASSWORD}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-}
+      FORWARD_HEADERS: ${FORWARD_HEADERS:-none}
+      STUN_URL: ${STUN_URL:-}
+      TURN_URL: ${TURN_URL:-}
+      TURN_SECRET: ${TURN_SECRET:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    restart: unless-stopped
+volumes:
+  whiteboard-data:

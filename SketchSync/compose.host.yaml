@@ -1,0 +1,8 @@
+# Use with compose.yaml when Maven runs on the host.
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3307}:3306"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE_NAME:-whiteboard}
+      MYSQL_USER: ${MYSQL_DATABASE_NAME:-whiteboard}

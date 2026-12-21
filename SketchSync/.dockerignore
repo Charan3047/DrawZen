@@ -1,0 +1,8 @@
+.git
+.github
+.vscode
+.env
+backend/target
+*.log
+*.md
+compose*.yaml

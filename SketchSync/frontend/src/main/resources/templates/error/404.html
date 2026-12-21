@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Page not found')}"></head>
+<body class="wb-dot-bg">
+  <button th:replace="~{layout :: themeToggle}"></button>
+
+  <main class="wb-auth-page" id="main-content">
+    <section class="wb-error-card" aria-labelledby="err-title">
+      <span class="wb-error-code">404 · Not found</span>
+      <h1 class="wb-error-title" id="err-title">Page not found</h1>
+      <p class="wb-error-text">
+        We couldn't find that board or page. It may have been deleted or the link may be incorrect.
+      </p>
+      <div class="wb-error-actions">
+        <a class="wb-btn wb-btn-primary" th:href="@{/dashboard}">Go to dashboard</a>
+        <a class="wb-btn wb-btn-secondary" th:href="@{/login}">Sign in</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

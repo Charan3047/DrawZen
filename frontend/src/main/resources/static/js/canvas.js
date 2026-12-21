@@ -9,7 +9,7 @@
  *  - text, note                    -> { id, type, color, width, opacity, x, y, w, h, text, fontSize, fill? }
  */
 
-import { request, startRoom } from "./collaboration.js";
+import { request, startRoom, uid } from "./collaboration.js";
 import { paintObject, bounds, hit } from "./render.js";
 import { openDialog } from "./ui.js";
 
@@ -42,7 +42,7 @@ let inkMode = "auto"; // "auto" or explicit #RRGGBB
 let strokeWidthVal = 4;
 let connState = "connecting"; // "connecting" | "connected" | "reconnecting" | "revoked"
 let propsOpen = false;
-let patchQueue = []; // Queued { add, remove } while a save is in flight
+let saveTimer;
 let selectedIds = new Set();
 let spaceHeld = false;
 let editingId = null;
@@ -111,6 +111,7 @@ function scheduleRender() {
 
 // --- Helpers ---
 function selectedObjects() {
+  if (!selectedIds.size) return [];
   return state.objects.filter((o) => selectedIds.has(o.id));
 }
 
@@ -193,6 +194,7 @@ function remember(previous) {
 }
 
 function changed() {
+  if (state !== saved && !sending && !pending && !stale && editable) queuePatch();
   if (stale) {
     setStatus("Conflict — reload", "error");
     showBanner("Another save changed this board. Export PNG before reloading.", "error");
@@ -213,34 +215,36 @@ function changed() {
   scheduleRender();
 }
 
-function queuePatch(ops) {
-  patchQueue.push(ops);
-  flushPatchQueue();
+function queuePatch() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushPatchQueue, 90);
 }
 
+// Diff immutable objects against the last confirmed drawing. Coalesce quick
+// strokes and erases, using a revision-checked save for edits and reordering.
 function flushPatchQueue() {
-  if (sending || pending || stale || !patchQueue.length) return;
-  const add = [];
-  const remove = [];
-  while (patchQueue.length) {
-    const next = patchQueue.shift();
-    if (next.add?.length) add.push(...next.add);
-    if (next.remove?.length) remove.push(...next.remove);
+  if (!editable || sending || pending || stale || gesture || editingId || state === saved) return;
+  const old = new Set(saved.objects.map(o => o.id));
+  const ids = new Set(state.objects.map(o => o.id));
+  const kept = saved.objects.filter(o => ids.has(o.id));
+  const add = state.objects.filter(o => !old.has(o.id));
+  if (saved.background !== state.background || kept.some((o,i) => o !== state.objects[i])) {
+    send("/save", state);
+    return;
   }
-  if (add.length || remove.length) {
-    send("/ops/patch", { add, remove });
+  const remove = [...old].filter(id => !ids.has(id));
+  if (add.length || remove.length) send("/ops/patch", { add, remove });
+  else {
+    saved = state;
+    changed();
+    drain();
   }
 }
 
-function commit(next, patchOps = null) {
+function commit(next) {
   remember(state);
   state = next;
   changed();
-  if (patchOps && !stale) {
-    queuePatch(patchOps);
-  } else {
-    drain();
-  }
 }
 
 function showBanner(text, kind = "warn") {
@@ -261,7 +265,7 @@ function resizeCanvas() {
   const rect = stage.getBoundingClientRect();
   viewW = Math.max(1, rect.width);
   viewH = Math.max(1, rect.height);
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(viewW * dpr);
   canvas.height = Math.round(viewH * dpr);
   canvas.style.width = `${viewW}px`;
@@ -355,7 +359,7 @@ function syncStageBackground() {
 // --- Main render ---
 function render() {
   syncStageBackground();
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, viewW, viewH);
 
@@ -363,9 +367,26 @@ function render() {
   ctx.setTransform(cam.zoom * dpr, 0, 0, cam.zoom * dpr, cam.x * dpr, cam.y * dpr);
 
   const dark = isDark();
-  for (const obj of state.objects) {
-    if (obj.id === editingId) continue;
-    paintObject(ctx, obj, dark, images);
+  // Reuse the finished portion of the board until the gesture ends.
+  const preview = gesture?.preview;
+  const key = [canvas.width, canvas.height, cam.x, cam.y, cam.zoom, dark].join("/");
+  if (preview && gesture.layer && gesture.key === key) {
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(gesture.layer, 0, 0);
+    ctx.restore();
+  } else {
+    for (const obj of state.objects) {
+      if (obj.id !== editingId) paintObject(ctx, obj, dark, images);
+    }
+    if (preview) {
+      const layer = document.createElement("canvas");
+      layer.width = canvas.width;
+      layer.height = canvas.height;
+      layer.getContext("2d").drawImage(canvas, 0, 0);
+      gesture.layer = layer;
+      gesture.key = key;
+    }
   }
   if (gesture?.preview) {
     paintObject(ctx, gesture.preview, dark, images);
@@ -502,6 +523,7 @@ function loadImages() {
     images.set(obj.src, null);
     img.onload = () => {
       images.set(obj.src, img);
+      if (gesture) gesture.layer = null;
       scheduleRender();
     };
     img.onerror = () => toast("An image could not be displayed.");
@@ -515,11 +537,7 @@ function selectTool(tool, toggleProps = false) {
   activeTool = tool;
   if (tool !== "select") selectedIds.clear();
 
-  if (toggleProps) {
-    propsOpen = sameTool ? !propsOpen : propTools.has(tool);
-  } else if (!propTools.has(tool)) {
-    propsOpen = false;
-  }
+  propsOpen = toggleProps && propTools.has(tool) && (!sameTool || !propsOpen);
 
   for (const btn of document.querySelectorAll("[data-tool]")) {
     btn.setAttribute("aria-pressed", String(btn.dataset.tool === tool));
@@ -636,6 +654,7 @@ function openInlineEditor(obj, isNew = false) {
     const finalH = Math.max(isNote ? 100 : 36, Math.round(editor.offsetHeight / cam.zoom));
     editor.hidden = true;
     editingId = null;
+    queueMicrotask(resumeSync);
 
     if (cancel || !text) {
       if (isNew) {
@@ -653,9 +672,7 @@ function openInlineEditor(obj, isNew = false) {
       selectedIds = new Set([updated.id]);
       selectTool("select");
       changed();
-      if (base === saved && !stale && !pending) {
-        send("/ops/patch", { add: [updated], remove: [] });
-      }
+
     } else {
       commit({ ...state, objects: state.objects.map((o) => (o.id === obj.id ? updated : o)) });
     }
@@ -703,12 +720,12 @@ function duplicateSelected() {
   if (!list.length || !editable) return;
   const clones = list.map((sel) => {
     const clone = structuredClone(sel);
-    clone.id = crypto.randomUUID();
+    clone.id = uid();
     clone.locked = false;
     return moveObj(clone, 24, 24);
   });
   selectedIds = new Set(clones.map((c) => c.id));
-  commit({ ...state, objects: [...state.objects, ...clones] }, { add: clones, remove: [] });
+  commit({ ...state, objects: [...state.objects, ...clones] });
 }
 
 function deleteSelected() {
@@ -716,10 +733,7 @@ function deleteSelected() {
   if (!removable.length || !editable) return;
   const removeSet = new Set(removable);
   selectedIds.clear();
-  commit(
-    { ...state, objects: state.objects.filter((o) => !removeSet.has(o.id)) },
-    { add: [], remove: removable }
-  );
+  commit({ ...state, objects: state.objects.filter((o) => !removeSet.has(o.id)) });
 }
 
 function toggleLockSelected() {
@@ -887,7 +901,7 @@ canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     const isNote = activeTool === "note";
     const obj = {
-      id: crypto.randomUUID(),
+      id: uid(),
       type: isNote ? "note" : "text",
       x: pt.x,
       y: pt.y,
@@ -923,7 +937,7 @@ canvas.addEventListener("pointerdown", (event) => {
   if (shapeTools.has(activeTool)) {
     const useFill = byId("fillEnabled").checked && boxShapes.has(activeTool);
     const base = {
-      id: crypto.randomUUID(),
+      id: uid(),
       type: activeTool,
       color: currentInk(),
       width: strokeWidthVal,
@@ -946,7 +960,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const isHi = activeTool === "highlighter";
   const hasPressure = !isHi && event.pointerType === "pen" && event.pressure > 0;
   const stroke = {
-    id: crypto.randomUUID(),
+    id: uid(),
     type: isHi ? "highlighter" : "pen",
     color: currentInk(),
     width: isHi ? Math.max(14, strokeWidthVal * 3) : strokeWidthVal,
@@ -1088,8 +1102,7 @@ canvas.addEventListener("pointerup", (event) => {
       state = { ...state, objects: [...state.objects, obj] };
       if (g.mode === "shape") selectedIds = new Set([obj.id]);
       changed();
-      if (!stale) queuePatch({ add: [obj], remove: [] });
-      else drain();
+
     } else {
       scheduleRender();
     }
@@ -1099,8 +1112,7 @@ canvas.addEventListener("pointerup", (event) => {
   if (g.mode === "erase" && g.removed.length) {
     remember(g.start);
     changed();
-    if (!stale) queuePatch({ add: [], remove: g.removed });
-    else drain();
+
     return;
   }
 
@@ -1206,6 +1218,8 @@ byId("propsClose")?.addEventListener("click", () => {
 
 byId("shapesToggle")?.addEventListener("click", (e) => {
   e.stopPropagation();
+  propsOpen = false;
+  updateControls();
   const flyout = byId("shapesFlyout");
   const open = flyout.getAttribute("data-open") === "true";
   flyout.setAttribute("data-open", String(!open));
@@ -1225,6 +1239,15 @@ for (const sw of document.querySelectorAll("#strokeSwatches .wb-swatch")) {
   });
 }
 
+function dismissProperties() {
+  propsOpen = false;
+  updateControls();
+}
+document.addEventListener("pointerdown", e => {
+  if (propsOpen && !e.target.closest("#propsPanel, [data-tool]")) dismissProperties();
+});
+byId("ink").addEventListener("change", dismissProperties);
+byId("fillColor").addEventListener("change", dismissProperties);
 byId("ink").addEventListener("input", (e) => {
   inkMode = e.target.value;
   markSwatch(e.target.value);
@@ -1302,7 +1325,13 @@ byId("clear")?.addEventListener("click", () => {
   }
 });
 
-byId("save")?.addEventListener("click", () => send("/save", state));
+function saveNow() {
+  clearTimeout(saveTimer);
+  if (pending) return send(pending.path, pending.body);
+  if (state === saved) return toast("All changes saved.");
+  flushPatchQueue();
+}
+byId("save")?.addEventListener("click", saveNow);
 
 function exportPNG() {
   if ([...images.values()].some((img) => !img)) {
@@ -1421,7 +1450,7 @@ document.addEventListener("keydown", (event) => {
 
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
     event.preventDefault();
-    if (editable) send("/save", state);
+    if (editable) saveNow();
     return;
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
@@ -1534,7 +1563,7 @@ function insertImageFile(file) {
     const dh = Math.round(h * dispScale);
 
     const obj = {
-      id: crypto.randomUUID(),
+      id: uid(),
       type: "image",
       src,
       x: Math.round(center.x - dw / 2),
@@ -1554,7 +1583,7 @@ function insertImageFile(file) {
     cached.src = src;
 
     selectedIds = new Set([obj.id]);
-    commit({ ...state, objects: [...state.objects, obj] }, { add: [obj], remove: [] });
+    commit({ ...state, objects: [...state.objects, obj] });
     toast("Image added — draw with Pen (P) or Highlighter to annotate.");
   };
   img.onerror = () => {
@@ -1617,23 +1646,28 @@ new MutationObserver(() => scheduleRender()).observe(document.documentElement, {
 
 // --- Server Sync (unchanged contract) ---
 let newest = null;
+let delayedAck = null;
+function resumeSync() {
+  if (gesture || editingId) return;
+  if (delayedAck) delayedAck();
+  drain();
+  if (state !== saved && !pending && !stale) queuePatch();
+}
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  canvas.addEventListener(type, resumeSync);
+}
 function receive(snapshot) {
   if (!newest || snapshot.revision >= newest.revision) newest = snapshot;
   drain();
 }
 
 function drain() {
-  if (!newest || sending || pending || gesture) return;
+  if (stale || !newest || sending || pending || gesture || editingId || state !== saved) return;
   const snap = newest;
   newest = null;
   if (snap.revision <= revision) return;
   if (saved.background === snap.background && JSON.stringify(saved.objects) === snap.drawing) {
     revision = snap.revision;
-    return;
-  }
-  if (state !== saved) {
-    stale = true;
-    changed();
     return;
   }
   state = saved = { objects: JSON.parse(snap.drawing), background: snap.background };
@@ -1645,20 +1679,43 @@ function drain() {
 }
 
 async function send(path, fields) {
-  if (!editable || sending || stale || gesture) return;
-  pending ??= { path, body: { ...fields, base: revision, requestId: crypto.randomUUID() } };
+  if (!editable || sending || stale || gesture || editingId) return;
+  pending ??= { path, local: state, body: { ...fields, base: revision, requestId: uid() } };
+  let confirmed = false;
   sending = true;
   changed();
   try {
     const ack = await request(pending.path, "POST", pending.body);
     if (!Number.isSafeInteger(ack?.revision)) throw Error("Missing acknowledgement.");
-    const remoteMerged =
-      ack.drawing !== JSON.stringify(state.objects) || ack.background !== state.background;
-    if (remoteMerged) {
-      undo.length = redo.length = 0;
-      state = { objects: JSON.parse(ack.drawing), background: ack.background };
+    if (gesture || editingId) {
+      await new Promise(resolve => { delayedAck = resolve; });
+      delayedAck = null;
     }
-    saved = state;
+    const base = pending.local;
+    saved = base;
+    if (ack.drawing !== JSON.stringify(base.objects) || ack.background !== base.background) {
+      const server = { objects: JSON.parse(ack.drawing), background: ack.background };
+      undo.length = redo.length = 0;
+      if (state === base) state = server;
+      else {
+        // Keep edits made during the POST while accepting other members' strokes.
+        const before = new Map(base.objects.map(o => [o.id,o]));
+        const after = new Map(server.objects.map(o => [o.id,o]));
+        const current = new Map(state.objects.map(o => [o.id,o]));
+        const kept = server.objects.filter(o => !before.has(o.id) || current.has(o.id));
+        const local = state.objects.filter(o => !before.has(o.id) || after.has(o.id))
+          .map(o => before.get(o.id) === o ? after.get(o.id) : o);
+        // Keep the server's stacking order when we only added or erased objects.
+        const retained = base.objects.filter(o => current.has(o.id) && after.has(o.id));
+        const simple = retained.every((o,i) => current.get(o.id) === o && local[i]?.id === o.id);
+        const objects = simple ? [...kept, ...local.filter(o => !before.has(o.id))]
+          : [...server.objects.filter(o => !before.has(o.id)), ...local];
+        state = { objects,
+          background: state.background === base.background ? server.background : state.background };
+      }
+      saved = server;
+    }
+    confirmed = true;
     revision = ack.revision;
     pending = null;
     loadImages();
@@ -1679,7 +1736,8 @@ async function send(path, fields) {
   } finally {
     sending = false;
     changed();
-    flushPatchQueue();
+    if (pending === null) clearTimeout(saveTimer);
+    if (confirmed) flushPatchQueue();
     drain();
   }
 }
@@ -1692,6 +1750,7 @@ roomActions = {
   clean: () => state === saved && !pending && !sending && !stale,
   isChatOpen: () => !dock.hidden && !byId("panelChat").hidden,
   connection: (status) => {
+    if (connState === status) return;
     connState = status;
     if (status === "connected") {
       if (!stale) showBanner(null);
@@ -1703,6 +1762,7 @@ roomActions = {
     changed();
   },
   access: (allowed) => {
+    if (editable === allowed && allowed) return;
     editable = allowed;
     const tools = byId("tools");
     const pill = byId("viewOnlyPill");
@@ -1716,7 +1776,7 @@ roomActions = {
     for (const button of byId("versions").querySelectorAll("button")) {
       button.disabled = !allowed;
     }
-    if (!allowed) selectedIds.clear();
+    if (!allowed) { selectedIds.clear(); selectTool("hand"); }
     updateControls();
     scheduleRender();
   },

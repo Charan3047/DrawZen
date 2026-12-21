@@ -6,7 +6,15 @@
 const el = (id) => document.getElementById(id);
 const workspace = el("workspace");
 const api = workspace.dataset.save.replace(/\/save$/, "");
-const tab = crypto.randomUUID();
+// getRandomValues also works on a local HTTP development network.
+export function uid() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+}
+const tab = uid();
 
 // 8-colour colour-blind-friendly palette (matches --wb-cursor-1..8 in tokens.css).
 export const PEER_COLORS = [
@@ -235,9 +243,17 @@ export function startRoom(actions) {
 
   stream.onopen = () => actions.connection?.("connected");
 
-  stream.addEventListener("state", (e) => {
-    const data = JSON.parse(e.data);
+  let lastFrame = Date.now();
+  let lastSnapshot = 0;
+  let peerList = "";
+  let latest = -1;
+  let closed = false;
+  let polling = false;
+  function applyState(data) {
+    if (closed || !data || data.revision < latest) return;
     actions.connection?.("connected");
+    if (data.revision === latest && role === data.role) return;
+    latest = data.revision;
     if (role && role !== data.role) {
       const msg = `Your board role changed to ${data.role}.`;
       notice(msg);
@@ -254,9 +270,36 @@ export function startRoom(actions) {
     }
     lastMessageCount = msgs.length;
     renderMessages(msgs);
+  }
+
+  stream.addEventListener("state", (event) => {
+    lastFrame = Date.now();
+    applyState(JSON.parse(event.data));
   });
 
+  // A proxy may keep an SSE connection open but buffer all its messages.
+  const watchdog = setInterval(async () => {
+    if (closed || polling || Date.now() - lastFrame < 3000) return;
+    polling = true;
+    const started = lastFrame;
+    try {
+      const snapshot = await request("/snapshot");
+      if (!snapshot) return revoke();
+      if (started === lastFrame) {
+        lastSnapshot = Date.now();
+        applyState(snapshot);
+        if (el("presence")) el("presence").textContent = "Syncing periodically";
+      }
+    } catch (err) {
+      if ([401,403,404].includes(err.status)) revoke();
+      else actions.connection?.("reconnecting");
+    } finally {
+      polling = false;
+    }
+  }, 1800);
+
   stream.addEventListener("presence", (e) => {
+    lastFrame = Date.now();
     // Any live presence frame proves the SSE stream is healthy — clear stale offline banners.
     actions.connection?.("connected");
     const peers = JSON.parse(e.data);
@@ -278,8 +321,12 @@ export function startRoom(actions) {
     }
     knownPeers = currentNames;
 
-    renderAvatars(peers);
-    renderPeople(peers);
+    const listKey = JSON.stringify(peers.map(p => [p.tab, p.name]));
+    if (listKey !== peerList) {
+      peerList = listKey;
+      renderAvatars(peers);
+      renderPeople(peers);
+    }
 
     const presenceEl = el("presence");
     if (presenceEl) {
@@ -299,7 +346,10 @@ export function startRoom(actions) {
     }
   });
 
-  stream.addEventListener("revoked", () => {
+  stream.addEventListener("revoked", revoke);
+  function revoke() {
+    closed = true;
+    clearInterval(watchdog);
     stream.close();
     actions.access(false, "revoked");
     actions.connection?.("revoked");
@@ -308,17 +358,21 @@ export function startRoom(actions) {
       presenceEl.textContent = "Room closed. Your session or board access changed.";
     }
     el("cursors")?.replaceChildren();
-  });
+  }
 
   stream.onerror = () => {
-    actions.connection?.(
-      stream.readyState === EventSource.CLOSED ? "revoked" : "reconnecting"
-    );
+    if (closed || Date.now() - lastSnapshot < 4500) return;
+    actions.connection?.("reconnecting");
     const presenceEl = el("presence");
     if (presenceEl) presenceEl.textContent = "Reconnecting to room…";
   };
 
-  window.addEventListener("pagehide", () => stream.close());
+  window.addEventListener("pagehide", () => {
+    closed = true;
+    clearInterval(watchdog);
+    stream.close();
+  });
+  window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 
   let lastCursorX = -99999;
   let lastCursorY = -99999;
@@ -346,7 +400,7 @@ export function startRoom(actions) {
     const text = input.value.trim();
     if (!text) return;
     if (!inflightChat || inflightChat.text !== text) {
-      inflightChat = { text, requestId: crypto.randomUUID() };
+      inflightChat = { text, requestId: uid() };
     }
     const btn = el("chatForm").querySelector("button[type=submit]");
     if (btn) btn.disabled = true;
@@ -476,7 +530,7 @@ export function startRoom(actions) {
       const url = new URL(workspace.dataset.invite + token, location.origin).href;
       el("inviteUrl").value = url;
       el("inviteUrl").select();
-      notice("Link created (valid 7 days, 1 use per link). Click Create link again for another friend.");
+      notice(e.target.elements.group.value === "true" ? "Group link ready. Share with friends for 30 days." : "Single-use link ready. Expires in 7 days.");
     });
 
     el("copyLink")?.addEventListener("click", async () => {

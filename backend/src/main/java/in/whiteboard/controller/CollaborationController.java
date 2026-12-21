@@ -40,11 +40,16 @@ public class CollaborationController {
         sharing.manage(id,p.getName(),username,role);
     }
     @PostMapping("/api/boards/{id}/links") @ResponseBody
-    Map<String,String> issue(@PathVariable String id,@RequestParam String role,Principal p) {
-        return Map.of("token",sharing.issue(id,p.getName(),role));
+    Map<String,String> issue(@PathVariable String id,@RequestParam String role,@RequestParam(defaultValue="false") boolean group,Principal p) {
+        return Map.of("token",sharing.issue(id,p.getName(),role,group));
     }
     @DeleteMapping("/api/boards/{id}/links") @ResponseBody
     void cancel(@PathVariable String id,Principal p) {sharing.cancel(id,p.getName());}
+
+    @GetMapping("/api/boards/{id}/snapshot") @ResponseBody
+    RoomReader.Snapshot snapshot(@PathVariable String id, Principal p) {
+        return rooms.snapshot(id,p.getName());
+    }
 
     @GetMapping(value="/api/boards/{id}/events",produces=MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter events(@PathVariable String id,@RequestParam String tab,Principal p,HttpSession session,

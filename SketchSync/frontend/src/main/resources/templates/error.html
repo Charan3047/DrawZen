@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Something went wrong')}"></head>
+<body class="wb-dot-bg">
+  <button th:replace="~{layout :: themeToggle}"></button>
+
+  <main class="wb-auth-page" id="main-content">
+    <section class="wb-error-card" aria-labelledby="err-title">
+      <span class="wb-error-code" th:text="${status != null ? status + ' · Error' : 'Error'}">Error</span>
+      <h1 class="wb-error-title" id="err-title">Something went wrong</h1>
+      <p class="wb-error-text">
+        An unexpected issue occurred while loading this page. Please try again or head back to your dashboard.
+      </p>
+      <div class="wb-error-actions">
+        <a class="wb-btn wb-btn-primary" th:href="@{/dashboard}">Go to dashboard</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

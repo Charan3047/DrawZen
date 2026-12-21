@@ -1225,3 +1225,28 @@ body.wb-board-body {
     bottom: 84px;
   }
 }
+
+/* Keep popovers above selections and visible outside the scrolling phone toolbar. */
+#workspace [hidden] { display: none !important; }
+.wb-palette { z-index: calc(var(--wb-z-chrome) + 1); border-radius: 21px; }
+.wb-palette, .wb-props, .wb-flyout, .wb-bottom-bar {
+  box-shadow: 0 3px 6px #1915370a, 0 12px 32px #2419481c;
+}
+.wb-board-topbar { border-top: 3px solid transparent;
+  background: linear-gradient(var(--wb-surface),var(--wb-surface)) padding-box,
+    linear-gradient(100deg,#6244eb,#168dec 48%,#13bfa2 75%,#ffb456) border-box; }
+.wb-tool-btn { border-radius: 12px; }
+.wb-board-logo-link, .wb-tool-btn[aria-pressed="true"], .wb-tool-btn[data-active="true"] {
+  background: linear-gradient(140deg,#7654f6,#4937c7);
+  color: white;
+}
+.wb-flyout[data-open="false"] { visibility: hidden; }
+.wb-flyout-anchor { flex: none; }
+.wb-empty-hint { border-radius: 18px; padding: 12px 18px; background: var(--wb-surface);
+  box-shadow: var(--wb-shadow-soft); border: 1px solid var(--wb-border); }
+#linkForm { flex-wrap: wrap; }
+@media (max-width:767px) {
+  #shapesFlyout { position: fixed; top:auto; bottom:84px; left:50%; transform:translateX(-50%); }
+  .wb-palette { animation:none; }
+  .wb-empty-hint { max-width:85vw; }
+}

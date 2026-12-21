@@ -40,6 +40,17 @@ class CollaborationTest {
         users.deleteAllById(List.of(owner,editor,viewer));
     }
     ObjectNode chat(String id) {return json.createObjectNode().put("text","Hello").put("requestId",id);}
+    @Test void groupLinkAndLiveFrame() {
+        String token=shares.issue(board,owner,"viewer",true);
+        shares.redeem(token,editor);
+        shares.redeem(token,viewer);
+        assertEquals(3,reader.frame(board,-1).members().size());
+        assertNull(reader.frame(board,0).content());
+        draws.apply(board,owner,"chat",chat("hello"));
+        assertEquals("Hello",reader.frame(board,0).content().messages().get(0).text());
+        shares.cancel(board,owner);
+        assertThrows(IllegalArgumentException.class,()->shares.redeem(token,viewer));
+    }
     @Test void rolesExpiryAndCancellation() {
         shares.manage(board,owner,prefix+"editor","editor");
         shares.manage(board,owner,prefix+"viewer","viewer");

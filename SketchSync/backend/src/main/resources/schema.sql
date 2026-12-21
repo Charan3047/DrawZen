@@ -1,0 +1,35 @@
+CREATE TABLE IF NOT EXISTS accounts (
+ id VARCHAR(36) PRIMARY KEY, username VARCHAR(32) NOT NULL UNIQUE,
+ display_name VARCHAR(80) NOT NULL, password_hash VARCHAR(100) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS boards (
+ id VARCHAR(36) PRIMARY KEY, title VARCHAR(120) NOT NULL, background VARCHAR(7) NOT NULL,
+ drawing LONGTEXT NOT NULL, revision BIGINT NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS members (
+ board_id VARCHAR(36) NOT NULL, account_id VARCHAR(36) NOT NULL, access_level VARCHAR(10) NOT NULL,
+ PRIMARY KEY(board_id, account_id),
+ FOREIGN KEY(board_id) REFERENCES boards(id) ON DELETE CASCADE,
+ FOREIGN KEY(account_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS board_links (
+ token_hash VARCHAR(64) PRIMARY KEY, board_id VARCHAR(36) NOT NULL,
+ access_level VARCHAR(10) NOT NULL, expires_at BIGINT NOT NULL,
+ FOREIGN KEY(board_id) REFERENCES boards(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS messages (
+ board_id VARCHAR(36) NOT NULL, revision BIGINT NOT NULL, account_id VARCHAR(36) NOT NULL,
+ body VARCHAR(2000) NOT NULL, sent_at BIGINT NOT NULL, PRIMARY KEY(board_id,revision),
+ FOREIGN KEY(board_id) REFERENCES boards(id) ON DELETE CASCADE,
+ FOREIGN KEY(account_id) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS checkpoints (
+ id VARCHAR(36) PRIMARY KEY, board_id VARCHAR(36) NOT NULL, saved_at BIGINT NOT NULL,
+ drawing LONGTEXT NOT NULL, item_count INT NOT NULL,
+ FOREIGN KEY(board_id) REFERENCES boards(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS receipts (
+ board_id VARCHAR(36) NOT NULL, account_id VARCHAR(36) NOT NULL, op_id VARCHAR(64) NOT NULL,
+ PRIMARY KEY(board_id, account_id, op_id),
+ FOREIGN KEY(board_id) REFERENCES boards(id) ON DELETE CASCADE
+);

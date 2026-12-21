@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Original WhiteBoard brand mark (minimal layered canvas sketch) -->
+<svg th:fragment="logo" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="4" width="18" height="16" rx="3"/>
+  <path d="M7 14c2-4 4-4 6 0s4 1 4-3"/>
+  <circle cx="8" cy="8.5" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+
+<svg th:fragment="sun" class="wb-icon wb-theme-icon-sun" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="4"/>
+  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+</svg>
+
+<svg th:fragment="moon" class="wb-icon wb-theme-icon-moon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+</svg>
+
+<svg th:fragment="search" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <circle cx="11" cy="11" r="7"/>
+  <path d="M20 20l-3.5-3.5"/>
+</svg>
+
+<svg th:fragment="plus" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 5v14M5 12h14"/>
+</svg>
+
+<svg th:fragment="more" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="currentColor"
+     aria-hidden="true">
+  <circle cx="12" cy="5.5" r="1.75"/>
+  <circle cx="12" cy="12" r="1.75"/>
+  <circle cx="12" cy="18.5" r="1.75"/>
+</svg>
+
+<svg th:fragment="user" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="8" r="4"/>
+  <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+</svg>
+
+<svg th:fragment="logout" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+  <path d="M16 17l5-5-5-5M21 12H9"/>
+</svg>
+
+<svg th:fragment="eye" class="wb-icon wb-icon-sm" data-eye-open viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+  <circle cx="12" cy="12" r="3"/>
+</svg>
+
+<svg th:fragment="eye-off" class="wb-icon wb-icon-sm" data-eye-closed style="display:none"
+     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 3l18 18"/>
+  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+  <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-4.1 4.9"/>
+  <path d="M6.2 6.2A17.8 17.8 0 0 0 2 12s3.5 7 10 7c1.6 0 3.1-.4 4.4-1"/>
+</svg>
+
+<svg th:fragment="trash" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>
+</svg>
+
+<svg th:fragment="open" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M14 4h6v6M20 4l-9 9"/>
+  <path d="M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>
+</svg>
+
+<svg th:fragment="close" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M18 6L6 18M6 6l12 12"/>
+</svg>
+
+<svg th:fragment="alert" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="9"/>
+  <path d="M12 8v5M12 16h.01"/>
+</svg>
+
+<svg th:fragment="check" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <path d="M5 12.5l4.5 4.5L19 7.5"/>
+</svg>
+
+<svg th:fragment="info" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="9"/>
+  <path d="M12 11v5M12 8h.01"/>
+</svg>
+
+<svg th:fragment="grid" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+  <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+  <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+  <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+</svg>
+
+<svg th:fragment="mail" class="wb-icon wb-icon-lg" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="5" width="18" height="14" rx="2"/>
+  <path d="M3 7l9 6 9-6"/>
+</svg>
+
+<!-- Subtle original preview sketch for dashboard cards (no backend drawing field yet) -->
+<svg th:fragment="board-preview" viewBox="0 0 220 110" fill="none" aria-hidden="true">
+  <rect x="20" y="18" width="66" height="44" rx="8"
+        stroke="var(--wb-border-strong)" stroke-width="1.75" fill="var(--wb-surface)"/>
+  <circle cx="146" cy="40" r="22"
+          stroke="var(--wb-accent)" stroke-width="1.75" stroke-opacity="0.65" fill="var(--wb-accent-soft)"/>
+  <path d="M86 40 H120" stroke="var(--wb-border-strong)" stroke-width="1.75" stroke-linecap="round"/>
+  <path d="M114 34 L121 40 L114 46" stroke="var(--wb-border-strong)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 84 Q78 66 116 84 T192 78"
+        stroke="var(--wb-cursor-3)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55"/>
+</svg>
+
+<!-- Board tool & chrome icons (all original inline SVGs) -->
+<svg th:fragment="tool-select" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M5 4l14 6.5-6 2L10.5 19z"/>
+</svg>
+
+<svg th:fragment="tool-hand" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12M9 12V8.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-4a1.5 1.5 0 0 0-3 0"/>
+</svg>
+
+<svg th:fragment="tool-pen" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 20h9"/>
+  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+</svg>
+
+<svg th:fragment="tool-highlighter" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M9 11l-6 6v3h9l3-3"/>
+  <path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+</svg>
+
+<svg th:fragment="tool-eraser" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M7 21h10M5.5 13.5l8-8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 20H7l-1.5-1.5a2 2 0 0 1 0-2.8Z"/>
+</svg>
+
+<svg th:fragment="tool-rect" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="4" y="5" width="16" height="14" rx="2"/>
+</svg>
+
+<svg th:fragment="tool-ellipse" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" aria-hidden="true">
+  <ellipse cx="12" cy="12" rx="8" ry="6.5"/>
+</svg>
+
+<svg th:fragment="tool-line" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <path d="M5 19L19 5"/>
+</svg>
+
+<svg th:fragment="tool-arrow" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M5 19L19 5M11 5h8v8"/>
+</svg>
+
+<svg th:fragment="tool-text" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 7V5h16v2M12 5v14M9 19h6"/>
+</svg>
+
+<svg th:fragment="tool-note" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>
+  <path d="M14 20v-5a1 1 0 0 1 1-1h5"/>
+</svg>
+
+<svg th:fragment="undo" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M9 14L4 9l5-5"/>
+  <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+</svg>
+
+<svg th:fragment="redo" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M15 14l5-5-5-5"/>
+  <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>
+</svg>
+
+<svg th:fragment="minus" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+  <path d="M6 12h12"/>
+</svg>
+
+<svg th:fragment="fit" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>
+  <rect x="8" y="8" width="8" height="8" rx="1"/>
+</svg>
+
+<svg th:fragment="chat" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>
+</svg>
+
+<svg th:fragment="share" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="18" cy="5" r="2.5"/>
+  <circle cx="6" cy="12" r="2.5"/>
+  <circle cx="18" cy="19" r="2.5"/>
+  <path d="M8.3 10.8l7.4-4.5M8.3 13.2l7.4 4.5"/>
+</svg>
+
+<svg th:fragment="copy" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="9" y="9" width="11" height="11" rx="2"/>
+  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+</svg>
+
+<svg th:fragment="lock" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="5" y="11" width="14" height="9" rx="2"/>
+  <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+</svg>
+
+<svg th:fragment="download" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>
+</svg>
+
+<svg th:fragment="history" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+  <path d="M3 3v5h5M12 7v5l3 2"/>
+</svg>
+
+<svg th:fragment="keyboard" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="2" y="6" width="20" height="12" rx="2"/>
+  <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>
+</svg>
+
+<svg th:fragment="arrow-left" class="wb-icon wb-icon-sm" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M19 12H5M11 6l-6 6 6 6"/>
+</svg>
+
+<svg th:fragment="tool-image" class="wb-icon" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+  <circle cx="8.5" cy="9.5" r="1.75"/>
+  <path d="M21 16l-5-5-4.5 4.5L9 13l-6 6"/>
+</svg>
+
+</body>
+</html>

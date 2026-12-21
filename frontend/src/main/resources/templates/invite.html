@@ -10,7 +10,7 @@
         <svg th:replace="~{fragments/icons :: mail}"></svg>
       </div>
       <h1 class="wb-auth-title" id="invite-heading">You've been invited to a board</h1>
-      <p class="wb-auth-subtitle mb-4">Accept this one-time invitation to join and start collaborating.</p>
+      <p class="wb-auth-subtitle mb-4">Accept this invitation to join and start collaborating.</p>
       <form method="post" th:action="@{/invite}">
         <input type="hidden" name="token" th:value="${token}">
         <div class="d-flex flex-column gap-2">

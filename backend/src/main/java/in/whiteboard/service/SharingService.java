@@ -66,13 +66,18 @@ public class SharingService {
     }
 
     public String issue(String board,String owner,String role) {
+        return issue(board,owner,role,false);
+    }
+
+    public String issue(String board,String owner,String role,boolean group) {
         lock(board); access.requireOwner(board,owner); validRole(role);
         byte[] bytes=new byte[32];
         random.nextBytes(bytes);
-        String token=HexFormat.of().formatHex(bytes);
+        // The prefix is covered by the digest. Removing or adding it invalidates the token.
+        String token=(group ? "group-" : "") + HexFormat.of().formatHex(bytes);
         BoardLink link=new BoardLink();
         link.boardId=board; link.digest=digest(token); link.role=role;
-        link.expires=System.currentTimeMillis()+Duration.ofDays(7).toMillis();
+        link.expires=System.currentTimeMillis()+Duration.ofDays(group ? 30 : 7).toMillis();
         db.persist(link);
         return token;
     }
@@ -87,15 +92,15 @@ public class SharingService {
         // Look up only the board ID. Load the token entity after acquiring the board lock.
         var ids=db.createQuery("select l.boardId from BoardLink l where l.digest=:h",String.class)
                 .setParameter("h",hash).getResultList();
-        Check.require(!ids.isEmpty(),"Invitation unavailable.");
+        Check.require(!ids.isEmpty(),"This link was used or cancelled. Ask the owner for a group link.");
         String board=ids.get(0);
         lock(board);
         BoardLink link=db.find(BoardLink.class,hash,LockModeType.PESSIMISTIC_WRITE);
-        Check.require(link!=null && link.expires>System.currentTimeMillis(),"Invitation unavailable.");
+        Check.require(link!=null && link.expires>System.currentTimeMillis(),"This invitation expired or was cancelled.");
         Member member=db.find(Member.class,new MemberId(board,user));
         if(member==null || ("viewer".equals(member.getAccessLevel()) && "editor".equals(link.role)))
             grant(board,db.getReference(Account.class,user),member,link.role);
-        db.remove(link);
+        if (!token.startsWith("group-")) db.remove(link);
         return board;
     }
 }

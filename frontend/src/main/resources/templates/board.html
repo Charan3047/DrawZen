@@ -21,7 +21,7 @@
     </a>
 
     <h1 id="boardTitle" class="wb-board-title-text" tabindex="0" th:text="${board.title}"
-        th:title="${board.title + ' (read-only — no backend rename endpoint)'}">Untitled board</h1>
+        th:title="${board.title}">Untitled board</h1>
 
     <output id="status" class="wb-save-pill" role="status" data-state="saved">
       <span class="wb-save-dot" aria-hidden="true"></span>
@@ -110,7 +110,7 @@
 
       <!-- Blank board hint -->
       <div id="emptyHint" class="wb-empty-hint" hidden>
-        Press <kbd class="wb-kbd">P</kbd> to draw, <kbd class="wb-kbd">N</kbd> for a note, or drop an image to annotate
+        Draw with <kbd class="wb-kbd">P</kbd>, add a shape with <kbd class="wb-kbd">R</kbd> or drop an image
       </div>
 
       <!-- Drag-and-drop image overlay -->
@@ -411,9 +411,13 @@
         </div>
 
         <div class="wb-share-section">
-          <div class="wb-prop-label"><span>One-time invitation link (valid 7 days)</span></div>
-          <p class="wb-label-hint m-0">Each link admits 1 person — click Create link again for another friend, or invite multiple friends by username above.</p>
+          <div class="wb-prop-label"><span>Invitation link</span></div>
+          <p class="wb-label-hint m-0">Group links work for multiple friends for 30 days. Single-use links admit one person within 7 days.</p>
           <form id="linkForm" class="wb-share-row">
+            <select class="wb-select-sm" name="group" aria-label="Invitation type">
+              <option value="true">Group · 30 days</option>
+              <option value="false">One person · 7 days</option>
+            </select>
             <select class="wb-select-sm" name="role" aria-label="Link role">
               <option value="viewer">Can view</option>
               <option value="editor">Can edit</option>
