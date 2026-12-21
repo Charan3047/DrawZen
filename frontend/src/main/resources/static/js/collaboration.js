@@ -243,6 +243,46 @@ export function startRoom(actions) {
 
   stream.onopen = () => actions.connection?.("connected");
 
+  // Each preview is self-contained. Slow requests can be skipped or delivered
+  // out of order without leaving a hole in the next preview.
+  let sequence = 0;
+  let inFlight = 0;
+  let nextPreview = 0;
+  let timer = 0;
+  let waiting = null;
+  function broadcast() {
+    clearTimeout(timer);
+    timer = 0;
+    if (!waiting || inFlight >= 4 || closed) return;
+    const { object, id, urgent } = waiting;
+    const delay = nextPreview - performance.now();
+    if (!urgent && delay > 0) {
+      timer = setTimeout(broadcast, delay);
+      return;
+    }
+    waiting = null;
+    const points = object?.points;
+    let sample = object;
+    if (points?.length > 128) {
+      sample = { ...object, points: Array.from({ length: 128 }, (_,i) =>
+        points[Math.round(i * (points.length-1) / 127)]) };
+    }
+    nextPreview = performance.now() + 50;
+    inFlight++;
+    request("/preview","POST",{ tab, id, sequence: ++sequence, object: sample })
+      .catch(() => {}) // Lost previews are replaced by the next frame or the saved patch.
+      .finally(() => { inFlight--; if (waiting && !timer) broadcast(); });
+  }
+
+  actions.preview = (obj, phase = "move") => {
+    if (!obj || !knownPeers.size || !actions.canEdit() || stream.readyState !== EventSource.OPEN) return;
+    waiting = { id: obj.id, object: phase === "cancel" ? null : obj, urgent: phase !== "move" };
+    if (!timer || waiting.urgent) broadcast();
+  };
+  stream.addEventListener("preview", e => {
+    if (!closed) actions.showPreview(JSON.parse(e.data));
+  });
+
   let lastFrame = Date.now();
   let lastSnapshot = 0;
   let peerList = "";
@@ -378,6 +418,8 @@ export function startRoom(actions) {
   function revoke() {
     closed = true;
     clearInterval(watchdog);
+    clearTimeout(timer);
+    actions.clearPreviews();
     stream.close();
     actions.access(false, "revoked");
     actions.connection?.("revoked");
@@ -398,6 +440,8 @@ export function startRoom(actions) {
   window.addEventListener("pagehide", () => {
     closed = true;
     clearInterval(watchdog);
+    clearTimeout(timer);
+    actions.clearPreviews();
     stream.close();
   });
   window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
@@ -406,7 +450,7 @@ export function startRoom(actions) {
   let lastCursorY = -99999;
   let cursorSending = false;
   el("canvas").addEventListener("pointermove", (event) => {
-    if (cursorSending || !knownPeers.size || stream.readyState !== EventSource.OPEN || Date.now() - lastCursor < 450) return;
+    if (event.buttons || cursorSending || !knownPeers.size || stream.readyState !== EventSource.OPEN || Date.now() - lastCursor < 450) return;
     const p = actions.point(event);
     if (Math.hypot(p.x - lastCursorX, p.y - lastCursorY) < 6) return;
     lastCursor = Date.now();

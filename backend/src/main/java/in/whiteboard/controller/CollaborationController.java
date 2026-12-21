@@ -38,6 +38,7 @@ public class CollaborationController {
     @PostMapping("/api/boards/{id}/members") @ResponseBody
     void manage(@PathVariable String id,@RequestParam String username,@RequestParam String role,Principal p) {
         sharing.manage(id,p.getName(),username,role);
+        rooms.permissionsChanged(id);
     }
     @PostMapping("/api/boards/{id}/links") @ResponseBody
     Map<String,String> issue(@PathVariable String id,@RequestParam String role,@RequestParam(defaultValue="false") boolean group,Principal p) {
@@ -60,6 +61,13 @@ public class CollaborationController {
         response.setHeader("Cache-Control","no-cache, no-transform");
         return rooms.connect(id,accounts.profile(p.getName()),tab,session,delta);
     }
+    @PostMapping("/api/boards/{id}/preview") @ResponseBody
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void preview(@PathVariable String id, Principal p, HttpSession session,
+                 @RequestBody LiveRooms.Preview frame) {
+        rooms.preview(id,p.getName(),session,frame);
+    }
+
     @PostMapping("/api/boards/{id}/cursor") @ResponseBody
     void cursor(@PathVariable String id,@RequestParam String tab,@RequestParam double x,@RequestParam double y,Principal p) {
         rooms.cursor(id,p.getName(),tab,x,y);

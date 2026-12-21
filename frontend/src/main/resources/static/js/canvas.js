@@ -9,8 +9,8 @@
  *  - text, note                    -> { id, type, color, width, opacity, x, y, w, h, text, fontSize, fill? }
  */
 
-import { request, startRoom, uid } from "./collaboration.js?v=ink2";
-import { paintObject, bounds, hit, automatic, displayColor, darkSurface, fitText } from "./render.js?v=ink2";
+import { request, startRoom, uid } from "./collaboration.js?v=live3";
+import { paintObject, bounds, hit, automatic, displayColor, darkSurface, fitText } from "./render.js?v=live3";
 import { openDialog } from "./ui.js";
 
 const byId = (id) => document.getElementById(id);
@@ -24,6 +24,61 @@ overlay.style.cssText = "position:absolute;inset:0;pointer-events:none;width:100
 overlay.setAttribute("aria-hidden","true");
 canvas.after(overlay);
 const inkLayer = overlay.getContext("2d");
+// Remote previews are display-only. They never enter history, exports or POST bodies.
+const remoteCanvas = overlay.cloneNode(false);
+canvas.after(remoteCanvas);
+const remoteInk = remoteCanvas.getContext("2d");
+const previews = new Map();
+let remoteKey = "";
+let remoteDirty = false;
+
+function showPreview(frame) {
+  const key = frame.tab + "/" + frame.id;
+  const previous = previews.get(key);
+  if (previous && previous.sequence >= frame.sequence) return;
+  if (state.objects.some(o => o.id === frame.id)) return;
+  if (previews.size >= 80 && !previous) previews.delete(previews.keys().next().value);
+  previews.set(key, { ...frame, expires: performance.now() + 5000 });
+  remoteDirty = true;
+  scheduleRender();
+}
+
+function clearPreviews() {
+  previews.clear();
+  remoteDirty = true;
+  scheduleRender();
+}
+
+setInterval(() => {
+  for (const [key, frame] of previews) {
+    if (performance.now() >= frame.expires) {
+      previews.delete(key);
+      remoteDirty = true;
+    }
+  }
+  if (remoteDirty) scheduleRender();
+}, 500);
+
+function paintRemote(key, scale, dpr, dark) {
+  if (painted?.state !== state && previews.size) {
+    const committed = new Set(state.objects.map(o => o.id));
+    for (const frame of previews.values()) {
+      if (frame.object && committed.has(frame.id)) {
+        frame.object = null;
+        remoteDirty = true;
+      }
+    }
+  }
+  if (!remoteDirty && (remoteKey === key || !previews.size)) return;
+  remoteDirty = false;
+  remoteKey = key;
+  remoteInk.resetTransform();
+  remoteInk.clearRect(0,0,remoteCanvas.width,remoteCanvas.height);
+  remoteInk.setTransform(scale,0,0,scale,cam.x*dpr,cam.y*dpr);
+  for (const {object} of previews.values()) {
+    if (object) paintObject(remoteInk,object,dark,images);
+  }
+}
 let painted = null;
 let previewCache = null;
 
@@ -283,6 +338,9 @@ function resizeCanvas() {
   previewCache = null;
   overlay.width = canvas.width;
   overlay.height = canvas.height;
+  remoteCanvas.width = canvas.width;
+  remoteCanvas.height = canvas.height;
+  remoteDirty = true;
   painted = null;
   canvas.style.width = `${viewW}px`;
   canvas.style.height = `${viewH}px`;
@@ -405,6 +463,7 @@ function render() {
   const dark = darkSurface(effectiveCanvasBg());
   const key = [cam.x,cam.y,cam.zoom,dpr,dark,editingId,...selectedIds].join("/");
   const scale = cam.zoom * dpr;
+  paintRemote(key, scale, dpr, dark);
   renderPreview(key, scale, dpr, dark);
   const sameView = painted?.key === key && gesture?.mode !== "marquee";
   if (sameView && painted.state === state) {
@@ -495,7 +554,7 @@ function render() {
 function updateEmptyHint() {
   const hint = byId("emptyHint");
   if (!hint) return;
-  const hide = state.objects.length > 0 || !editable || Boolean(gesture?.preview);
+  const hide = state.objects.length > 0 || !editable || Boolean(gesture?.preview) || [...previews.values()].some(p => p.object);
   if (hint.hidden !== hide) hint.hidden = hide;
 }
 
@@ -889,7 +948,9 @@ canvas.addEventListener("pointerdown", (event) => {
     if (activeTouches.size === 2) {
       const [a, b] = [...activeTouches.values()];
       lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      roomActions.preview(gesture?.preview, "cancel");
       gesture = null;
+      scheduleRender();
       return;
     }
   }
@@ -1026,6 +1087,7 @@ canvas.addEventListener("pointerdown", (event) => {
       : { ...base, points: [pt, pt] };
 
     gesture = { id: event.pointerId, mode: "shape", start: state, origin: pt, preview };
+    roomActions.preview(preview, "start");
     canvas.setPointerCapture(event.pointerId);
     scheduleRender();
     return;
@@ -1044,6 +1106,7 @@ canvas.addEventListener("pointerdown", (event) => {
     points: [hasPressure ? { x: pt.x, y: pt.y, pressure: event.pressure } : pt],
   };
   gesture = { id: event.pointerId, mode: "draw", start: state, preview: stroke };
+  roomActions.preview(stroke, "start");
   canvas.setPointerCapture(event.pointerId);
   scheduleRender();
 });
@@ -1093,6 +1156,7 @@ canvas.addEventListener("pointermove", (event) => {
     const prev = gesture.preview.points.at(-1);
     if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y) >= 1.2) {
       gesture.preview.points.push(p);
+      roomActions.preview(gesture.preview);
       scheduleRender();
     }
   } else if (gesture.mode === "shape") {
@@ -1102,6 +1166,7 @@ canvas.addEventListener("pointermove", (event) => {
     } else {
       gesture.preview = { ...gesture.preview, points: [gesture.origin, pt] };
     }
+    roomActions.preview(gesture.preview);
     scheduleRender();
   } else if (gesture.mode === "erase") {
     const idx = state.objects.findLastIndex((o) => !o.locked && hit(o, pt, 8 / cam.zoom));
@@ -1176,7 +1241,9 @@ canvas.addEventListener("pointerup", (event) => {
       remember(g.start);
       state = { ...state, objects: [...state.objects, obj] };
       if (g.mode === "shape") selectedIds = new Set([obj.id]);
+      roomActions.preview(obj, "end");
       changed();
+      flushPatchQueue();
 
     } else {
       scheduleRender();
@@ -1203,6 +1270,7 @@ canvas.addEventListener("pointerup", (event) => {
 canvas.addEventListener("pointercancel", (event) => {
   activeTouches.delete(event.pointerId);
   if (gesture?.id === event.pointerId) {
+    roomActions.preview(gesture.preview, "cancel");
     if (gesture.start) state = gesture.start;
     gesture = null;
     changed();
@@ -1843,7 +1911,7 @@ async function send(path, fields) {
 }
 
 roomActions = {
-  receive,
+  receive, showPreview, clearPreviews,
   point: (event) => screenToWorld(event.clientX, event.clientY),
   screen: (p) => worldToScreen(p),
   canEdit: () => editable,

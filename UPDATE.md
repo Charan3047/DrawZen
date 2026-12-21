@@ -21,7 +21,9 @@ For a build without database tests, use mvn -f backend/pom.xml -DskipTests packa
 
 Open the same board with separate signed-in accounts. Switch from Pen to Shapes with the colour panel open. Select a rectangle and drag. Switch to Pen and pick a swatch. Draw several fast strokes while Saving is visible. Check the other browser without reloading, then reopen the board to confirm persistence. Test a third account on the same group invitation and check that a Viewer cannot write. Check chat and checkpoint restore.
 
-The app broadcasts completed gestures after saving. A delayed database or a large drawing can still increase latency. Concurrent full-board edits can produce a conflict. Export a PNG before reloading if the conflict banner appears.
+Use one application instance so the SSE connections share the same in-memory room. With two signed-in browser profiles, hold the pen down and draw a large circle slowly. The second browser should show the line before release. Release the pen and wait for Saved, then reopen the board to check persistence.
+
+While friends are present the pen, highlighter and shapes send lightweight previews approximately every 50 ms during movement. The preview layer is temporary and excluded from exports and history. It clears on cancellation, replacement by saved objects, or five seconds of silence. Completed strokes start saving on release. If streaming fails, the existing periodic snapshot fallback shows committed changes only. A delayed database or a large drawing can still increase latency. Concurrent full-board edits can produce a conflict. Export a PNG before reloading if the conflict banner appears.
 
 ## Performance checks
 

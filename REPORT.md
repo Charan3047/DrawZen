@@ -39,6 +39,7 @@ For routes in this table, B means `/api/boards/{id}`. POST forms and JSON writes
 | POST B/links, DELETE B/links | Owner issues a 30-day group link or a 7-day single-use link or cancels all links for the board. |
 | GET B/snapshot | Returns the current drawing, role, revision, background and messages after checking membership. Used when the stream stops delivering frames. |
 | GET B/events?tab=UUID | Authenticated SSE stream. State contains revision, role, drawing JSON, background and up to 200 recent chat entries. Presence contains active tabs, names and cursor positions. Revocation closes the stream. |
+| POST B/preview | A connected editor or owner sends a temporary pen, highlighter or shape preview. The room relays it as an SSE preview event to other authorized tabs. It does not advance the revision or write to MySQL. A null object cancels the preview. |
 | POST B/cursor | Member publishes tab, x and y. Coordinates are transient. |
 | POST B/save or B/ops/replace | Owner/editor supplies objects, background, base and requestId. Stale revisions return 409. |
 | POST B/ops/patch | Owner/editor supplies add (full objects), remove (IDs) and requestId for a gesture. |

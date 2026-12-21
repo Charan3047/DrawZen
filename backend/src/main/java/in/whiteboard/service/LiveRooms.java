@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 @Service
-public class LiveRooms {
+public class LiveRooms implements AutoCloseable {
     record Cursor(double x,double y) {}
     public record Peer(String tab,String name,Cursor cursor) {}
     private static final class Client {
@@ -22,6 +22,26 @@ public class LiveRooms {
         // Only recent edits can be replayed. Gaps use a full snapshot.
         final ConcurrentNavigableMap<Long,Patch> patches = new ConcurrentSkipListMap<>();
         volatile Cursor cursor;
+        volatile long checkedAt;
+        volatile long invalidatedAt;
+        long windowStart;
+        int frameCount;
+
+        boolean active() {
+            long check = checkedAt;
+            if (check <= invalidatedAt || System.nanoTime()-check > TimeUnit.SECONDS.toNanos(2)) return false;
+            try { session.getCreationTime(); return true; }
+            catch (IllegalStateException expired) { return false; }
+        }
+
+        synchronized boolean allowFrame() {
+            long now=System.nanoTime();
+            if (now-windowStart >= TimeUnit.SECONDS.toNanos(1)) {
+                windowStart=now;
+                frameCount=0;
+            }
+            return ++frameCount <= 40;
+        }
         HttpSession session;
         SseEmitter stream=new SseEmitter(120000L);
     }
@@ -67,6 +87,38 @@ public class LiveRooms {
         if(c!=null && !c.role.isEmpty()) c.cursor=new Cursor(x,y);
     }
 
+    // A preview is never a save. Only relay transient drawing data between
+    // recently authorized sessions, without a database round trip per frame.
+    public record Preview(String tab, long sequence, String id, JsonNode object) {}
+
+    public void preview(String board,String user,HttpSession session,Preview frame) {
+        Client sender=clients.get(board+"/"+user+"/"+frame.tab());
+        if (sender==null || !sender.session.getId().equals(session.getId()) || !sender.active()
+                || !("owner".equals(sender.role) || "editor".equals(sender.role))) {
+            throw MembershipService.denied();
+        }
+        if (!sender.allowFrame()) return;
+        Check.require(frame.sequence()>0 && frame.id()!=null && frame.id().matches("[A-Za-z0-9_-]{1,80}"),
+                "Invalid preview.");
+        var obj=frame.object();
+        if (obj!=null && !obj.isNull()) {
+            Check.require(frame.id().equals(obj.path("id").asText()) &&
+                    Set.of("pen","highlighter","rectangle","ellipse","arrow","line").contains(obj.path("type").asText())
+                    && obj.path("points").size()<=160 && obj.toString().length()<=16384,"Invalid preview.");
+            Check.object(obj);
+        }
+        for (Client peer:clients.values()) {
+            if (peer==sender || !board.equals(peer.board) || !peer.active()) continue;
+            try { peer.stream.send(SseEmitter.event().name("preview").data(frame)); }
+            catch (Exception closed) { clients.remove(board+"/"+peer.user+"/"+peer.tab,peer); }
+        }
+    }
+
+    public void permissionsChanged(String board) {
+        long now=System.nanoTime();
+        for (Client c:clients.values()) if (board.equals(c.board)) c.invalidatedAt=now;
+    }
+
     public RoomReader.Snapshot snapshot(String board,String user) {
         return reader.read(board,user,-1,"");
     }
@@ -76,7 +128,7 @@ public class LiveRooms {
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
 
     @jakarta.annotation.PreDestroy
-    void stop() { workers.shutdownNow(); }
+    @Override public void close() { workers.shutdownNow(); }
 
     @Scheduled(fixedDelay=350)
     public void publish() {
@@ -106,6 +158,7 @@ public class LiveRooms {
     private void refresh(String board,List<Client> group) {
         Map<String,RoomReader.Version> active = new HashMap<>();
         // Recheck membership before every delivery. Only read a full board on a gap.
+        long checkedAt=System.nanoTime();
         reader.versions(board).forEach(v -> active.put(v.user(),v));
         RoomReader.Frame frame = null;
         var peers = group.stream().filter(p -> active.containsKey(p.user))
@@ -139,6 +192,7 @@ public class LiveRooms {
                     }
                     c.patches.headMap(c.revision,true).clear();
                 }
+                c.checkedAt=checkedAt;
                 c.stream.send(SseEmitter.event().name("presence").data(peers));
             } catch (AccessDeniedException | IllegalStateException denied) {
                 clients.remove(key,c);

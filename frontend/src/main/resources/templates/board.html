@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${board.title})}"></head>
 <body class="wb-board-body">
-<link rel="stylesheet" th:href="@{/css/board.css?v=ink2}">
+<link rel="stylesheet" th:href="@{/css/board.css?v=live3}">
 
 <div class="wb-board-shell" id="workspace"
      th:data-invite="@{/invite/}"
@@ -496,6 +496,6 @@
   <output id="activity" class="wb-toast" role="status" data-show="false"></output>
 </div>
 
-<script type="module" th:src="@{/js/canvas.js?v=ink2}"></script>
+<script type="module" th:src="@{/js/canvas.js?v=live3}"></script>
 </body>
 </html>

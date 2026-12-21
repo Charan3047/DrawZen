@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 @ActiveProfiles("test")
 class CollaborationTest {
+    @Autowired MembershipService access;
     @Autowired SharingService shares;
     @Autowired DrawingService draws;
     @Autowired RoomReader reader;
@@ -40,6 +41,42 @@ class CollaborationTest {
         users.deleteAllById(List.of(owner,editor,viewer));
     }
     ObjectNode chat(String id) {return json.createObjectNode().put("text","Hello").put("requestId",id);}
+    @Test void previewsRequireAnActiveEditorAndDoNotSave() throws Exception {
+        shares.manage(board,owner,prefix+"viewer","viewer");
+        var rooms = new LiveRooms(reader, access);
+        // Use an isolated room with real membership checks, independent of the scheduler.
+        var s = new org.springframework.mock.web.MockHttpSession();
+        var visitor = new org.springframework.mock.web.MockHttpSession();
+        String tab = UUID.randomUUID().toString(), guest = UUID.randomUUID().toString();
+        var stroke = json.readTree("""
+                {"id":"ink","type":"pen","width":3,"color":"#123456","opacity":1,"points":[{"x":1,"y":2}]}
+                """);
+        var frame = new LiveRooms.Preview(tab,1,"ink",stroke);
+        try {
+            rooms.connect(board,accounts.profile(owner),tab,s,true);
+            rooms.connect(board,accounts.profile(viewer),guest,visitor,true);
+            rooms.publish();
+            long timeout = System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            while (true) {
+                try { rooms.preview(board,owner,s,frame); break; }
+                catch (AccessDeniedException waiting) {
+                    if (System.nanoTime()>timeout) throw waiting;
+                    Thread.sleep(10);
+                }
+            }
+            assertThrows(AccessDeniedException.class,()->rooms.preview(board,viewer,visitor,
+                    new LiveRooms.Preview(guest,1,"ink",stroke)));
+            assertThrows(AccessDeniedException.class,()->rooms.preview(board,owner,visitor,frame));
+            assertThrows(IllegalArgumentException.class,()->rooms.preview(board,owner,s,
+                    new LiveRooms.Preview(tab,2,"wrongId",stroke)));
+            rooms.permissionsChanged(board);
+            assertThrows(AccessDeniedException.class,()->rooms.preview(board,owner,s,frame));
+            var snapshot=reader.read(board,owner,-1,"");
+            assertEquals(0,snapshot.revision());
+            assertEquals("[]",snapshot.drawing());
+        } finally { rooms.close(); }
+    }
+
     @Test void groupLinkAndLiveFrame() {
         String token=shares.issue(board,owner,"viewer",true);
         shares.redeem(token,editor);

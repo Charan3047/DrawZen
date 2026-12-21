@@ -14,14 +14,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class WorkspaceController {
     private final BoardService boards;
     private final AccountService accounts;
-    private final MembershipService members;
+    private final LiveRooms rooms;
     private final DrawingService drawings;
 
     public WorkspaceController(BoardService boards, AccountService accounts,
-                               MembershipService members, DrawingService drawings) {
+                               LiveRooms rooms, DrawingService drawings) {
         this.boards = boards;
         this.accounts = accounts;
-        this.members = members;
+        this.rooms = rooms;
         this.drawings = drawings;
     }
 
@@ -49,6 +49,7 @@ public class WorkspaceController {
     @PostMapping("/boards/{id}/delete")
     String delete(@PathVariable String id, Principal user, RedirectAttributes flash) {
         boards.delete(id, user.getName());
+        rooms.permissionsChanged(id);
         flash.addFlashAttribute("notice", "Board deleted.");
         return "redirect:/dashboard";
     }
