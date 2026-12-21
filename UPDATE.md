@@ -2,7 +2,7 @@
 
 Keep backend, frontend and Dockerfile together at the repository root. This is one Spring Boot application. Maven packages the browser files inside the JAR.
 
-1. Back up your project and database. Copy the contents of the extracted SketchSync folder into the application repository. Keep your own Git history and environment settings. Review the diff before pushing.
+1. Back up your project and database. Copy the contents of the extracted drawzen folder into the application repository. Keep your own Git history and environment settings. Review the diff before pushing.
 2. Deploy the root Dockerfile on the app host. Run one instance because login sessions and cursor presence live in memory. Place it close to your MySQL server to reduce delays on writes. The database alone cannot serve the board.
 3. Keep DB_URL (a JDBC MySQL URL), DB_USER and DB_PASSWORD in the app host's environment. Use the existing database and connection settings if working. For a public HTTPS deployment with a trusted forwarding proxy, set SECURE_COOKIE=true and FORWARD_HEADERS=framework. The Dockerfile binds to all interfaces and the app reads PORT. Do not expose database credentials to the browser.
 4. Allow streaming responses on /api/boards/{id}/events. Disable buffering for that route if your proxy supports it. When events stop arriving, the browser requests /snapshot periodically. Cursors require streaming.
@@ -10,7 +10,7 @@ Keep backend, frontend and Dockerfile together at the repository root. This is o
 
 ## Local build
 
-From the extracted SketchSync folder, with Java 17 or 21 and Maven on PATH, run the following in PowerShell. Configure the separate whiteboard_test database as described in SETUP.md before running tests. Never use production credentials for tests.
+From the extracted drawzen folder, with Java 17 or 21 and Maven on PATH, run the following in PowerShell. Configure the separate whiteboard_test database as described in SETUP.md before running tests. Never use production credentials for tests.
 
     mvn -f backend/pom.xml clean verify
     java -jar backend/target/whiteboard.jar

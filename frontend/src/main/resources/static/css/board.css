@@ -1,5 +1,5 @@
 /* ==========================================================================
-   WhiteBoard — Full-Viewport Board Page Styles (Phases 2–4)
+   drawzen — Full-Viewport Board Page Styles (Phases 2–4)
    Floating chrome over an infinite dot-grid canvas, contextual properties,
    selection mini-toolbar, right-click menu, chat/people dock, share modal,
    and responsive mobile bottom bar / sheets below 768px.
@@ -41,19 +41,16 @@ body.wb-board-body {
 .wb-board-logo-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--wb-radius-sm);
-  background: var(--wb-accent);
-  color: var(--wb-on-accent);
+  padding: 2px;
   flex-shrink: 0;
-  transition: background-color var(--wb-transition);
+  border-radius: 8px;
+  text-decoration: none;
 }
-
-.wb-board-logo-link:hover {
-  background: var(--wb-accent-hover);
-  color: var(--wb-on-accent);
+.wb-board-logo-link:hover { background: var(--wb-surface-subtle); }
+.wb-board-logo-link .dz-ring { width: 32px; height: 32px; }
+.wb-board-logo-link .dz-word { width: 90px; }
+@media (max-width: 960px) {
+  .wb-board-logo-link .dz-word { display: none; }
 }
 
 .wb-board-title-text {
@@ -1250,7 +1247,7 @@ body.wb-board-body {
   background: linear-gradient(var(--wb-surface),var(--wb-surface)) padding-box,
     linear-gradient(100deg,#6244eb,#168dec 48%,#13bfa2 75%,#ffb456) border-box; }
 .wb-tool-btn { border-radius: 12px; }
-.wb-board-logo-link, .wb-tool-btn[aria-pressed="true"], .wb-tool-btn[data-active="true"] {
+ .wb-tool-btn[aria-pressed="true"], .wb-tool-btn[data-active="true"] {
   background: linear-gradient(140deg,#7654f6,#4937c7);
   color: white;
 }

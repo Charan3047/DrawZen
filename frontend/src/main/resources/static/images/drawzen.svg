@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 184" role="img" aria-label="drawzen">
+  <defs>
+    <linearGradient id="indigo" x2=".8" y2="1">
+      <stop stop-color="#6564dc"/>
+      <stop offset="1" stop-color="#5653cb"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#indigo)" d="M144 26C130 11 110 2 90 2A89 89 0 1 0 170 62C181 97 170 139 129 161C150 147 164 127 166 105C146 160 80 175 45 135C5 90 39 7 123 24C119 20 112 18 107 16C121 17 133 23 142 28Q147 30 144 26Z"/>
+  <circle fill="#249d7e" cx="158" cy="43" r="13"/>
+</svg>

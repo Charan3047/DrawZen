@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${board.title})}"></head>
 <body class="wb-board-body">
-<link rel="stylesheet" th:href="@{/css/board.css?v=live3}">
+<link rel="stylesheet" th:href="@{/css/board.css?v=dz1}">
 
 <div class="wb-board-shell" id="workspace"
      th:data-invite="@{/invite/}"
@@ -16,8 +16,8 @@
   <!-- 48px Top Bar -->
   <header class="wb-board-topbar">
     <a class="wb-board-logo-link" th:href="@{/dashboard}"
-       aria-label="Back to dashboard" title="Back to dashboard">
-      <svg th:replace="~{fragments/icons :: logo}"></svg>
+       aria-label="Back to drawzen dashboard" title="Back to drawzen dashboard">
+      <span th:replace="~{fragments/icons :: logo}"></span>
     </a>
 
     <h1 id="boardTitle" class="wb-board-title-text" tabindex="0" th:text="${board.title}"
@@ -496,6 +496,6 @@
   <output id="activity" class="wb-toast" role="status" data-show="false"></output>
 </div>
 
-<script type="module" th:src="@{/js/canvas.js?v=live3}"></script>
+<script type="module" th:src="@{/js/canvas.js?v=dz1}"></script>
 </body>
 </html>

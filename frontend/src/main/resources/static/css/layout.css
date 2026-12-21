@@ -1,5 +1,5 @@
 /* ==========================================================================
-   WhiteBoard Base Layout
+   drawzen Base Layout
    Global element defaults, focus rings, reduced-motion, top navigation bar,
    and shared page shell helpers.
    ========================================================================== */
@@ -127,16 +127,22 @@ a:hover {
   text-decoration: none;
 }
 
-.wb-brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--wb-radius-sm);
+.dz-logo, .dz-signature {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: var(--wb-accent);
-  color: var(--wb-on-accent);
-  box-shadow: var(--wb-shadow-soft);
+  color: #202936;
+  vertical-align: middle;
+}
+.dz-logo { gap: 8px; }
+.dz-logo .dz-word { width: 102px; }
+.dz-word, .dz-swoosh { display: block; height: auto; width: 100%; }
+.dz-signature { flex-direction: column; gap: 4px; width: min(190px, 55vw); }
+.dz-swoosh { color: #5d5bd5; }
+[data-theme="dark"] :is(.dz-logo, .dz-signature) { color: #f4f6ff; }
+[data-theme="dark"] .dz-swoosh { color: #9895ff; }
+@media (max-width: 560px) {
+  .wb-topbar .dz-logo .dz-word { width: 80px; }
+  .wb-topbar .dz-ring { width: 30px; height: 30px; }
 }
 
 .wb-topbar-spacer {

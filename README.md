@@ -1,4 +1,4 @@
-# WhiteBoard
+# drawzen
 
 A private, real-time collaborative whiteboard built with **Spring Boot 3**, **MySQL 8**, **Thymeleaf**, **Bootstrap 5 (served locally)**, and **plain JavaScript ES modules** — zero Node.js, zero bundlers, zero CDNs, and zero external font or icon services.
 
@@ -78,7 +78,7 @@ MySQL 8 (accounts, boards, members, links, chat, checkpoints, receipts)
 │       │   ├── js/                           # theme.js, ui.js, dashboard.js, render.js, collaboration.js, canvas.js
 │       │   └── vendor/                       # Local Bootstrap 5 + license
 │       └── templates/                        # Thymeleaf pages, fragments/icons.html, error/403 & 404
-├── compose.yaml                              # Docker Compose: MySQL 8.4 + WhiteBoard app
+├── compose.yaml                              # Docker Compose: MySQL 8.4 + drawzen app
 ├── compose.host.yaml                         # Optional MySQL port override for running Maven on host
 ├── SETUP.md                                  # Detailed Windows MySQL & JDK setup
 ├── REPORT.md                                 # Architecture, entities, routes & viva questions
@@ -99,7 +99,7 @@ MySQL 8 (accounts, boards, members, links, chat, checkpoints, receipts)
    ```powershell
    mvn -f .\backend\pom.xml clean package -DskipTests
    ```
-2. Start MySQL 8.4 and the WhiteBoard app (make sure Docker Desktop shows **Engine running**):
+2. Start MySQL 8.4 and the drawzen app (make sure Docker Desktop shows **Engine running**):
    ```powershell
    $env:WHITEBOARD_DB_PASSWORD = 'YourLocalPassword123!'
    docker compose -f compose.yaml up -d

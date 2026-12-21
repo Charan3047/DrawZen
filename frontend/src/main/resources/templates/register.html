@@ -7,11 +7,8 @@
   <main class="wb-auth-page" id="main-content">
     <section class="wb-auth-card" aria-labelledby="register-title">
       <div class="wb-auth-head">
-        <a class="wb-brand" th:href="@{/login}">
-          <span class="wb-brand-mark">
-            <svg th:replace="~{fragments/icons :: logo}"></svg>
-          </span>
-          <span>WhiteBoard</span>
+        <a class="wb-brand" th:href="@{/login}" aria-label="drawzen">
+          <span th:replace="~{fragments/icons :: signature}"></span>
         </a>
         <h1 class="wb-auth-title" id="register-title">Create your account</h1>
         <p class="wb-auth-subtitle">Start your first private collaborative whiteboard.</p>

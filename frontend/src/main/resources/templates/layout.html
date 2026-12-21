@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
   <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
-  <title th:text="${title + ' | WhiteBoard'}">WhiteBoard</title>
+  <meta name="application-name" content="drawzen">
+  <link rel="icon" type="image/svg+xml" th:href="@{/images/drawzen.svg}">
+  <title th:text="${title + ' | drawzen'}">drawzen</title>
   <script>
     /* Inline anti-flash theme initializer (runs before first paint). */
     (function () {
@@ -23,15 +25,15 @@
     })();
   </script>
   <th:block th:if="${board != null}">
-    <link rel="modulepreload" th:href="@{/js/canvas.js?v=live3}">
+    <link rel="modulepreload" th:href="@{/js/canvas.js?v=dz1}">
     <link rel="modulepreload" th:href="@{/js/collaboration.js?v=live3}">
     <link rel="modulepreload" th:href="@{/js/render.js?v=live3}">
   </th:block>
-  <link rel="stylesheet" th:href="@{/vendor/bootstrap.min.css}">
-  <link rel="stylesheet" th:href="@{/css/tokens.css}">
-  <link rel="stylesheet" th:href="@{/css/layout.css}">
-  <link rel="stylesheet" th:href="@{/css/components.css}">
-  <link rel="stylesheet" th:href="@{/css/pages.css}">
+  <link rel="stylesheet" th:href="@{/vendor/bootstrap.min.css?v=dz1}">
+  <link rel="stylesheet" th:href="@{/css/tokens.css?v=dz1}">
+  <link rel="stylesheet" th:href="@{/css/layout.css?v=dz1}">
+  <link rel="stylesheet" th:href="@{/css/components.css?v=dz1}">
+  <link rel="stylesheet" th:href="@{/css/pages.css?v=dz1}">
   <script type="module" th:src="@{/js/theme.js}"></script>
   <script type="module" th:src="@{/js/ui.js}"></script>
 </head>
@@ -41,11 +43,8 @@
 <header th:fragment="nav" class="wb-topbar">
   <a class="wb-skip-link" href="#main-content">Skip to content</a>
   <nav class="wb-topbar-inner" aria-label="Primary navigation">
-    <a class="wb-brand" th:href="@{/dashboard}">
-      <span class="wb-brand-mark">
-        <svg th:replace="~{fragments/icons :: logo}"></svg>
-      </span>
-      <span>WhiteBoard</span>
+    <a class="wb-brand" th:href="@{/dashboard}" aria-label="drawzen dashboard">
+      <span th:replace="~{fragments/icons :: logo}"></span>
     </a>
 
     <!-- Optional search slot injected on dashboard -->

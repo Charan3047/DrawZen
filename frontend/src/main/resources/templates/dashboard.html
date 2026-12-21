@@ -90,7 +90,7 @@
     <!-- Empty state when account has no boards yet -->
     <section class="wb-empty-state" th:if="${boards.isEmpty()}">
       <div class="wb-empty-icon" aria-hidden="true">
-        <svg th:replace="~{fragments/icons :: logo}"></svg>
+        <img th:src="@{/images/drawzen.svg}" alt="" width="42" height="42">
       </div>
       <h2 class="wb-empty-title">No boards yet</h2>
       <p class="wb-empty-text">Create your first whiteboard to sketch ideas and invite collaborators.</p>

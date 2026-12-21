@@ -14,6 +14,7 @@
     <groupId>in.whiteboard</groupId>
     <artifactId>whiteboard</artifactId>
     <version>1.0.0</version>
+    <name>drawzen</name>
     <properties>
         <java.version>17</java.version>
     </properties>
