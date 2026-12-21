@@ -376,9 +376,9 @@ export function paintObject(ctx, o, dark = false, images) {
     const h = o.h || (o.type === "note" ? 160 : 48);
     if (o.type === "note") {
       ctx.save();
-      ctx.shadowOffsetY = 6;
-      ctx.shadowBlur = 14;
-      ctx.shadowColor = "rgba(17, 24, 39, 0.14)";
+      ctx.shadowOffsetY = 3;
+      ctx.shadowBlur = 4;
+      ctx.shadowColor = "rgba(17, 24, 39, 0.12)";
       ctx.fillStyle = o.fill || "#FEF08A";
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8);

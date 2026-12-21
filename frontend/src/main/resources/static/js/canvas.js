@@ -41,6 +41,8 @@ let drawStyle = "clean";
 let inkMode = "auto"; // "auto" or explicit #RRGGBB
 let strokeWidthVal = 4;
 let connState = "connecting"; // "connecting" | "connected" | "reconnecting" | "revoked"
+let propsOpen = false;
+let patchQueue = []; // Queued { add, remove } while a save is in flight
 let selectedIds = new Set();
 let spaceHeld = false;
 let editingId = null;
@@ -211,13 +213,31 @@ function changed() {
   scheduleRender();
 }
 
+function queuePatch(ops) {
+  patchQueue.push(ops);
+  flushPatchQueue();
+}
+
+function flushPatchQueue() {
+  if (sending || pending || stale || !patchQueue.length) return;
+  const add = [];
+  const remove = [];
+  while (patchQueue.length) {
+    const next = patchQueue.shift();
+    if (next.add?.length) add.push(...next.add);
+    if (next.remove?.length) remove.push(...next.remove);
+  }
+  if (add.length || remove.length) {
+    send("/ops/patch", { add, remove });
+  }
+}
+
 function commit(next, patchOps = null) {
   remember(state);
-  const start = state;
   state = next;
   changed();
-  if (patchOps && start === saved && !stale && !pending) {
-    send("/ops/patch", patchOps);
+  if (patchOps && !stale) {
+    queuePatch(patchOps);
   } else {
     drain();
   }
@@ -320,33 +340,24 @@ function hitHandle(obj, pt) {
   return null;
 }
 
-// --- Dot-grid background ---
-function drawDotGrid(dpr) {
-  const step = 24 * cam.zoom;
-  if (step < 8) return;
-  const offsetX = ((cam.x % step) + step) % step;
-  const offsetY = ((cam.y % step) + step) % step;
-  const dot = isDark() ? "rgba(255,255,255,0.11)" : "rgba(30,32,40,0.13)";
-  ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = dot;
-  const r = Math.max(0.9, Math.min(1.8, cam.zoom * 1.15));
-  for (let x = offsetX; x < viewW; x += step) {
-    for (let y = offsetY; y < viewH; y += step) {
-      ctx.fillRect(x - r / 2, y - r / 2, r, r);
-    }
-  }
-  ctx.restore();
+// --- Dot-grid background (GPU-accelerated CSS pattern — zero fillRect loop!) ---
+function syncStageBackground() {
+  stage.style.backgroundColor = effectiveCanvasBg();
+  const step = Math.max(8, 24 * cam.zoom);
+  const ox = ((cam.x % step) + step) % step;
+  const oy = ((cam.y % step) + step) % step;
+  const dot = isDark() ? "rgba(255,255,255,0.12)" : "rgba(30,32,40,0.13)";
+  stage.style.backgroundImage = `radial-gradient(${dot} 1.15px, transparent 1.15px)`;
+  stage.style.backgroundSize = `${step}px ${step}px`;
+  stage.style.backgroundPosition = `${ox}px ${oy}px`;
 }
 
 // --- Main render ---
 function render() {
+  syncStageBackground();
   const dpr = window.devicePixelRatio || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = effectiveCanvasBg();
-  ctx.fillRect(0, 0, viewW, viewH);
-
-  drawDotGrid(dpr);
+  ctx.clearRect(0, 0, viewW, viewH);
 
   ctx.save();
   ctx.setTransform(cam.zoom * dpr, 0, 0, cam.zoom * dpr, cam.x * dpr, cam.y * dpr);
@@ -462,7 +473,7 @@ function updateControls() {
 
   const props = byId("propsPanel");
   if (props) {
-    const show = editable && (propTools.has(activeTool) || selectedIds.size > 0);
+    const show = editable && propsOpen && (propTools.has(activeTool) || selectedIds.size > 0);
     props.hidden = !show;
   }
 
@@ -499,9 +510,16 @@ function loadImages() {
 }
 
 // --- Tool switching & Properties sync ---
-function selectTool(tool) {
+function selectTool(tool, toggleProps = false) {
+  const sameTool = tool === activeTool;
   activeTool = tool;
   if (tool !== "select") selectedIds.clear();
+
+  if (toggleProps) {
+    propsOpen = sameTool ? !propsOpen : propTools.has(tool);
+  } else if (!propTools.has(tool)) {
+    propsOpen = false;
+  }
 
   for (const btn of document.querySelectorAll("[data-tool]")) {
     btn.setAttribute("aria-pressed", String(btn.dataset.tool === tool));
@@ -801,7 +819,13 @@ canvas.addEventListener("pointerdown", (event) => {
     return;
   }
 
-  if (!editable || sending || pending || event.button !== 0) return;
+  if (!editable || event.button !== 0) return;
+
+  // Auto-close the properties panel when the user starts interacting with the canvas.
+  if (propsOpen) {
+    propsOpen = false;
+    updateControls();
+  }
 
   const pt = screenToWorld(event.clientX, event.clientY);
 
@@ -1064,9 +1088,8 @@ canvas.addEventListener("pointerup", (event) => {
       state = { ...state, objects: [...state.objects, obj] };
       if (g.mode === "shape") selectedIds = new Set([obj.id]);
       changed();
-      if (g.start === saved && !stale && !pending) {
-        send("/ops/patch", { add: [obj], remove: [] });
-      } else drain();
+      if (!stale) queuePatch({ add: [obj], remove: [] });
+      else drain();
     } else {
       scheduleRender();
     }
@@ -1076,9 +1099,8 @@ canvas.addEventListener("pointerup", (event) => {
   if (g.mode === "erase" && g.removed.length) {
     remember(g.start);
     changed();
-    if (g.start === saved && !stale && !pending) {
-      send("/ops/patch", { add: [], remove: g.removed });
-    } else drain();
+    if (!stale) queuePatch({ add: [], remove: g.removed });
+    else drain();
     return;
   }
 
@@ -1174,8 +1196,13 @@ document.addEventListener("click", (e) => {
 
 // --- UI Control Bindings ---
 for (const btn of document.querySelectorAll("[data-tool]")) {
-  btn.addEventListener("click", () => selectTool(btn.dataset.tool));
+  btn.addEventListener("click", () => selectTool(btn.dataset.tool, true));
 }
+
+byId("propsClose")?.addEventListener("click", () => {
+  propsOpen = false;
+  updateControls();
+});
 
 byId("shapesToggle")?.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -1192,6 +1219,9 @@ for (const sw of document.querySelectorAll("#strokeSwatches .wb-swatch")) {
     if (mode !== "auto") byId("ink").value = mode;
     markSwatch(mode);
     applyPropToSelection({ color: currentInk() });
+    // Close the panel after picking a colour so the canvas stays clear.
+    propsOpen = false;
+    updateControls();
   });
 }
 
@@ -1367,6 +1397,7 @@ document.addEventListener("keydown", (event) => {
 
   if (event.key === "Escape") {
     selectedIds.clear();
+    propsOpen = false;
     byId("ctxMenu").hidden = true;
     byId("shapesFlyout")?.setAttribute("data-open", "false");
     scheduleRender();
@@ -1648,6 +1679,7 @@ async function send(path, fields) {
   } finally {
     sending = false;
     changed();
+    flushPatchQueue();
     drain();
   }
 }

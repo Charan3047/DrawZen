@@ -47,7 +47,11 @@ public class CollaborationController {
     void cancel(@PathVariable String id,Principal p) {sharing.cancel(id,p.getName());}
 
     @GetMapping(value="/api/boards/{id}/events",produces=MediaType.TEXT_EVENT_STREAM_VALUE)
-    SseEmitter events(@PathVariable String id,@RequestParam String tab,Principal p,HttpSession session) {
+    SseEmitter events(@PathVariable String id,@RequestParam String tab,Principal p,HttpSession session,
+                      jakarta.servlet.http.HttpServletResponse response) {
+        // Prevent reverse proxies (Render/nginx/Cloudflare) from buffering SSE frames.
+        response.setHeader("X-Accel-Buffering","no");
+        response.setHeader("Cache-Control","no-cache, no-transform");
         return rooms.connect(id,accounts.profile(p.getName()),tab,session);
     }
     @PostMapping("/api/boards/{id}/cursor") @ResponseBody

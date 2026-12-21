@@ -72,7 +72,7 @@ public class SharingService {
         String token=HexFormat.of().formatHex(bytes);
         BoardLink link=new BoardLink();
         link.boardId=board; link.digest=digest(token); link.role=role;
-        link.expires=System.currentTimeMillis()+Duration.ofHours(24).toMillis();
+        link.expires=System.currentTimeMillis()+Duration.ofDays(7).toMillis();
         db.persist(link);
         return token;
     }

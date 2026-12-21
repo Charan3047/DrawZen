@@ -35,6 +35,9 @@ public class LiveRooms {
         c.stream.onCompletion(remove); c.stream.onTimeout(remove); c.stream.onError(e->remove.run());
         Client old=clients.put(key,c);
         if(old!=null) old.stream.complete();
+        // Flush response headers immediately so EventSource connects without waiting for publish().
+        try { c.stream.send(SseEmitter.event().comment("connected")); }
+        catch(Exception failed) { clients.remove(key,c); c.stream.completeWithError(failed); }
         return c.stream;
     }
     public void cursor(String board,String user,String tab,double x,double y) {

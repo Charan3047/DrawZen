@@ -211,7 +211,10 @@
         <input id="bg" type="hidden" th:value="${board.background}">
 
         <div class="wb-prop-group">
-          <div class="wb-prop-label"><span>Colour</span></div>
+          <div class="wb-prop-label">
+            <span>Colour</span>
+            <button type="button" class="wb-props-close" id="propsClose" aria-label="Close properties panel" title="Close">×</button>
+          </div>
           <div class="wb-swatch-layout">
             <div class="wb-swatches" id="strokeSwatches" role="group" aria-label="Stroke colours">
               <button type="button" class="wb-swatch wb-swatch-auto" data-color="auto" aria-pressed="true"
@@ -408,7 +411,8 @@
         </div>
 
         <div class="wb-share-section">
-          <div class="wb-prop-label"><span>One-time invitation link</span></div>
+          <div class="wb-prop-label"><span>One-time invitation link (valid 7 days)</span></div>
+          <p class="wb-label-hint m-0">Each link admits 1 person — click Create link again for another friend, or invite multiple friends by username above.</p>
           <form id="linkForm" class="wb-share-row">
             <select class="wb-select-sm" name="role" aria-label="Link role">
               <option value="viewer">Can view</option>

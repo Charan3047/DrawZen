@@ -320,10 +320,15 @@ export function startRoom(actions) {
 
   window.addEventListener("pagehide", () => stream.close());
 
+  let lastCursorX = -99999;
+  let lastCursorY = -99999;
   el("canvas").addEventListener("pointermove", (event) => {
-    if (stream.readyState !== EventSource.OPEN || Date.now() - lastCursor < 120) return;
-    lastCursor = Date.now();
+    if (stream.readyState !== EventSource.OPEN || Date.now() - lastCursor < 450) return;
     const p = actions.point(event);
+    if (Math.hypot(p.x - lastCursorX, p.y - lastCursorY) < 6) return;
+    lastCursor = Date.now();
+    lastCursorX = p.x;
+    lastCursorY = p.y;
     request("/cursor", "POST", new URLSearchParams({ tab, x: p.x, y: p.y })).catch(() => {});
   });
 
@@ -471,7 +476,7 @@ export function startRoom(actions) {
       const url = new URL(workspace.dataset.invite + token, location.origin).href;
       el("inviteUrl").value = url;
       el("inviteUrl").select();
-      notice("Invitation link created (expires in 24 hours).");
+      notice("Link created (valid 7 days, 1 use per link). Click Create link again for another friend.");
     });
 
     el("copyLink")?.addEventListener("click", async () => {
