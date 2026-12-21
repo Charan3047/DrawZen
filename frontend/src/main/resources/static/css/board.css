@@ -33,9 +33,10 @@ body.wb-board-body {
   display: flex;
   align-items: center;
   gap: var(--wb-space-1);
-  background: color-mix(in srgb, var(--wb-surface) 92%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--wb-border);
+  background: color-mix(in srgb, var(--wb-surface) 84%, transparent);
+  backdrop-filter: blur(14px) saturate(1.25);
+  border-bottom: 1px solid color-mix(in srgb, var(--wb-border) 85%, transparent);
+  box-shadow: 0 1px 12px rgba(17, 24, 39, 0.04);
 }
 
 .wb-board-logo-link {
@@ -288,13 +289,15 @@ body.wb-board-body {
   width: var(--wb-palette-w);
   padding: 8px;
   border-radius: var(--wb-radius-lg);
-  background: var(--wb-surface);
-  border: 1px solid var(--wb-border);
+  background: color-mix(in srgb, var(--wb-surface) 88%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--wb-border) 90%, transparent);
   box-shadow: var(--wb-shadow-floating);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  animation: wb-float-in 180ms var(--wb-ease);
 }
 
 .wb-palette[hidden] {
@@ -329,6 +332,11 @@ body.wb-board-body {
 .wb-tool-btn[data-active="true"] {
   background: var(--wb-accent);
   color: var(--wb-on-accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--wb-accent) 36%, transparent);
+}
+
+.wb-tool-btn:active:not(:disabled) {
+  transform: scale(0.94);
 }
 
 .wb-tool-btn:disabled {
@@ -419,12 +427,14 @@ body.wb-board-body {
   overflow-y: auto;
   padding: 14px;
   border-radius: var(--wb-radius-lg);
-  background: var(--wb-surface);
-  border: 1px solid var(--wb-border);
+  background: color-mix(in srgb, var(--wb-surface) 90%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--wb-border) 90%, transparent);
   box-shadow: var(--wb-shadow-floating);
   display: flex;
   flex-direction: column;
   gap: 14px;
+  animation: wb-slide-in-left 150ms var(--wb-ease);
   transition: opacity var(--wb-transition), transform var(--wb-transition);
 }
 
@@ -666,6 +676,67 @@ body.wb-board-body {
   cursor: pointer;
 }
 
+/* --- Drag-and-drop image overlay --- */
+.wb-drop-overlay {
+  position: absolute;
+  inset: 12px;
+  z-index: var(--wb-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--wb-radius-lg);
+  border: 2px dashed var(--wb-accent);
+  background: color-mix(in srgb, var(--wb-accent-soft) 72%, transparent);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  animation: wb-fade-in 120ms var(--wb-ease);
+}
+
+.wb-drop-overlay[hidden] {
+  display: none;
+}
+
+.wb-drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 32px;
+  border-radius: var(--wb-radius-lg);
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-shadow-floating);
+  color: var(--wb-text);
+  text-align: center;
+}
+
+.wb-drop-card svg {
+  width: 32px;
+  height: 32px;
+  color: var(--wb-accent);
+}
+
+.wb-drop-card span {
+  font-size: var(--wb-text-xs);
+  color: var(--wb-text-muted);
+}
+
+/* Subtle panel keyframes (disabled automatically under prefers-reduced-motion) */
+@keyframes wb-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes wb-float-in {
+  from { opacity: 0; transform: translateY(calc(-50% + 6px)); }
+  to { opacity: 1; transform: translateY(-50%); }
+}
+
+@keyframes wb-slide-in-left {
+  from { opacity: 0; transform: translate(-6px, -50%); }
+  to { opacity: 1; transform: translate(0, -50%); }
+}
+
 /* --- Bottom-Left Floating Bar (Undo, Redo, Zoom, Fit) --- */
 .wb-bottom-bar {
   position: absolute;
@@ -677,8 +748,9 @@ body.wb-board-body {
   gap: 2px;
   padding: 4px;
   border-radius: var(--wb-radius-md);
-  background: var(--wb-surface);
-  border: 1px solid var(--wb-border);
+  background: color-mix(in srgb, var(--wb-surface) 88%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--wb-border) 90%, transparent);
   box-shadow: var(--wb-shadow-floating);
 }
 

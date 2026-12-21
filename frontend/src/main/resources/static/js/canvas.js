@@ -1439,6 +1439,7 @@ document.addEventListener("keydown", (event) => {
     case "r": selectTool("rectangle"); break;
     case "t": selectTool("text"); break;
     case "n": selectTool("note"); break;
+    case "i": byId("imageInput")?.click(); break;
   }
 });
 
@@ -1446,6 +1447,134 @@ document.addEventListener("keyup", (event) => {
   if (event.code === "Space") {
     spaceHeld = false;
     updateControls();
+  }
+});
+
+// --- Image Import & Annotate (button, drag-drop, Ctrl+V paste) ---
+const MAX_IMG_DIM = 1024;
+const MAX_SRC_LEN = 940000; // Stays safely under Check.java's 950,000 limit.
+
+function insertImageFile(file) {
+  if (!editable) {
+    toast("Viewers cannot add images.");
+    return;
+  }
+  if (!file || !file.type.startsWith("image/")) {
+    toast("Please choose an image file (PNG, JPG, WebP, or GIF).");
+    return;
+  }
+  const objectUrl = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(objectUrl);
+    let w = img.naturalWidth || 400;
+    let h = img.naturalHeight || 300;
+    const fit = Math.min(1, MAX_IMG_DIM / Math.max(w, h));
+    w = Math.max(1, Math.round(w * fit));
+    h = Math.max(1, Math.round(h * fit));
+
+    // Re-encode as PNG (required by Check.java) and shrink if base64 exceeds limit.
+    let src = "";
+    const off = document.createElement("canvas");
+    for (let attempt = 0; attempt < 5; attempt++) {
+      off.width = Math.max(1, w);
+      off.height = Math.max(1, h);
+      const octx = off.getContext("2d");
+      octx.clearRect(0, 0, off.width, off.height);
+      octx.drawImage(img, 0, 0, off.width, off.height);
+      src = off.toDataURL("image/png");
+      if (src.startsWith("data:image/png;base64,iVBORw0KGgo") && src.length <= MAX_SRC_LEN) break;
+      w = Math.max(1, Math.round(w * 0.78));
+      h = Math.max(1, Math.round(h * 0.78));
+    }
+
+    if (!src.startsWith("data:image/png;base64,iVBORw0KGgo") || src.length > MAX_SRC_LEN) {
+      toast("Image is too large even after resizing. Try a smaller picture.");
+      return;
+    }
+
+    // Place centered in the current viewport at a comfortable display size.
+    const center = screenToWorld(
+      canvas.getBoundingClientRect().left + viewW / 2,
+      canvas.getBoundingClientRect().top + viewH / 2
+    );
+    const dispScale = Math.min(1, 560 / Math.max(w, h));
+    const dw = Math.round(w * dispScale);
+    const dh = Math.round(h * dispScale);
+
+    const obj = {
+      id: crypto.randomUUID(),
+      type: "image",
+      src,
+      x: Math.round(center.x - dw / 2),
+      y: Math.round(center.y - dh / 2),
+      w: Math.max(16, dw),
+      h: Math.max(16, dh),
+      color: "#000000",
+      width: 1,
+      opacity: 1,
+    };
+
+    const cached = new Image();
+    cached.onload = () => {
+      images.set(src, cached);
+      scheduleRender();
+    };
+    cached.src = src;
+
+    selectedIds = new Set([obj.id]);
+    commit({ ...state, objects: [...state.objects, obj] }, { add: [obj], remove: [] });
+    toast("Image added — draw with Pen (P) or Highlighter to annotate.");
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(objectUrl);
+    toast("Could not read that image file.");
+  };
+  img.src = objectUrl;
+}
+
+byId("imageToolBtn")?.addEventListener("click", () => byId("imageInput")?.click());
+byId("imageInput")?.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (file) insertImageFile(file);
+  e.target.value = "";
+});
+
+// Drag-and-drop onto canvas stage
+let dragDepth = 0;
+const dropOverlay = byId("dropOverlay");
+stage.addEventListener("dragenter", (e) => {
+  if (!editable || !e.dataTransfer?.types?.includes("Files")) return;
+  e.preventDefault();
+  dragDepth += 1;
+  if (dropOverlay) dropOverlay.hidden = false;
+});
+stage.addEventListener("dragover", (e) => {
+  if (!editable || !e.dataTransfer?.types?.includes("Files")) return;
+  e.preventDefault();
+});
+stage.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0 && dropOverlay) dropOverlay.hidden = true;
+});
+stage.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  if (dropOverlay) dropOverlay.hidden = true;
+  const file = [...(e.dataTransfer?.files || [])].find((f) => f.type.startsWith("image/"));
+  if (file) insertImageFile(file);
+});
+
+// Clipboard paste (Ctrl+V screenshots / copied images)
+document.addEventListener("paste", (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+  if (!item) return;
+  const file = item.getAsFile();
+  if (file) {
+    e.preventDefault();
+    insertImageFile(file);
   }
 });
 

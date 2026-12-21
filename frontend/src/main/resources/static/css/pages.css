@@ -12,6 +12,9 @@
   justify-content: center;
   padding: var(--wb-space-3) var(--wb-space-2);
   position: relative;
+  background-image:
+    radial-gradient(640px circle at 18% 18%, color-mix(in srgb, var(--wb-accent) 11%, transparent), transparent 60%),
+    radial-gradient(520px circle at 84% 82%, color-mix(in srgb, var(--wb-cursor-3) 9%, transparent), transparent 62%);
 }
 
 .wb-auth-theme-toggle {

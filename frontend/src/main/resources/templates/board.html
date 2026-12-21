@@ -110,8 +110,19 @@
 
       <!-- Blank board hint -->
       <div id="emptyHint" class="wb-empty-hint" hidden>
-        Press <kbd class="wb-kbd">P</kbd> to draw or pick a tool
+        Press <kbd class="wb-kbd">P</kbd> to draw, <kbd class="wb-kbd">N</kbd> for a note, or drop an image to annotate
       </div>
+
+      <!-- Drag-and-drop image overlay -->
+      <div id="dropOverlay" class="wb-drop-overlay" hidden aria-hidden="true">
+        <div class="wb-drop-card">
+          <svg th:replace="~{fragments/icons :: tool-image}"></svg>
+          <strong>Drop image to annotate</strong>
+          <span>PNG, JPG, WebP or GIF · auto-resized for fast sync</span>
+        </div>
+      </div>
+
+      <input id="imageInput" type="file" accept="image/*" hidden aria-label="Upload image to annotate">
 
       <!-- Inline text / sticky-note editor -->
       <textarea id="inlineEditor" class="wb-inline-editor" hidden
@@ -188,6 +199,10 @@
         <button type="button" class="wb-tool-btn" data-tool="note" aria-pressed="false"
                 aria-label="Sticky note (N)" title="Sticky note (N)">
           <svg th:replace="~{fragments/icons :: tool-note}"></svg>
+        </button>
+        <button type="button" class="wb-tool-btn" id="imageToolBtn"
+                aria-label="Add image to annotate (I)" title="Add image to annotate (I) · or drag &amp; drop / Ctrl+V">
+          <svg th:replace="~{fragments/icons :: tool-image}"></svg>
         </button>
       </fieldset>
 
@@ -445,6 +460,7 @@
         <span>Rectangle</span><kbd class="wb-kbd">R</kbd>
         <span>Text tool</span><kbd class="wb-kbd">T</kbd>
         <span>Sticky note</span><kbd class="wb-kbd">N</kbd>
+        <span>Add image to annotate</span><span><kbd class="wb-kbd">I</kbd> / <kbd class="wb-kbd">Ctrl+V</kbd></span>
         <span>Undo / Redo</span><span><kbd class="wb-kbd">Ctrl+Z</kbd> / <kbd class="wb-kbd">Ctrl+Y</kbd></span>
         <span>Save board</span><kbd class="wb-kbd">Ctrl+S</kbd>
         <span>Duplicate selected</span><kbd class="wb-kbd">Ctrl+D</kbd>
