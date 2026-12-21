@@ -1,6 +1,7 @@
 package in.whiteboard.service;
 
 import in.whiteboard.entity.Account;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.AccessDeniedException;
@@ -17,6 +18,8 @@ public class LiveRooms {
         String board,user,tab,name;
         volatile String role="";
         long revision=-1;
+        boolean delta;
+        volatile Patch latest;
         volatile Cursor cursor;
         HttpSession session;
         SseEmitter stream=new SseEmitter(120000L);
@@ -26,10 +29,21 @@ public class LiveRooms {
     private final MembershipService access;
     public LiveRooms(RoomReader reader,MembershipService access) {this.reader=reader;this.access=access;}
 
-    public SseEmitter connect(String board,Account account,String tab,HttpSession session) {
+    public record Patch(long revision,JsonNode add,JsonNode remove) {}
+
+    public void committed(String board,long revision,JsonNode add,JsonNode remove) {
+        var patch = new Patch(revision,add,remove);
+        for (var client : clients.values()) {
+            if (client.delta && board.equals(client.board)) client.latest=patch;
+        }
+        schedule(board,clients.values().stream().filter(c -> board.equals(c.board)).toList());
+    }
+
+    public SseEmitter connect(String board,Account account,String tab,HttpSession session,boolean delta) {
         UUID.fromString(tab);
         access.requireMember(board,account.getId());
         Client c=new Client();
+        c.delta=delta;
         c.board=board;c.user=account.getId();c.name=account.getDisplayName();c.tab=tab;c.session=session;
         String key=board+"/"+c.user+"/"+tab;
         Runnable remove=()->clients.remove(key,c);
@@ -62,20 +76,22 @@ public class LiveRooms {
     public void publish() {
         Map<String,List<Client>> groups = new HashMap<>();
         clients.values().forEach(c -> groups.computeIfAbsent(c.board,k -> new ArrayList<>()).add(c));
-        groups.forEach((board,group) -> {
-            if (!refreshing.add(board)) return;
-            workers.execute(() -> {
-                try { refresh(board,group); }
-                finally { refreshing.remove(board); }
-            });
+        groups.forEach(this::schedule);
+    }
+
+    private void schedule(String board,List<Client> group) {
+        if (group.isEmpty() || !refreshing.add(board)) return;
+        workers.execute(() -> {
+            try { refresh(board,group); }
+            finally { refreshing.remove(board); }
         });
     }
 
     private void refresh(String board,List<Client> group) {
         Map<String,RoomReader.Version> active = new HashMap<>();
-        long previous = group.stream().mapToLong(c -> c.revision).min().orElse(-1);
-        var frame = reader.frame(board,previous);
-        frame.members().forEach(v -> active.put(v.user(),v));
+        // Recheck membership before every delivery. Only read a full board on a gap.
+        reader.versions(board).forEach(v -> active.put(v.user(),v));
+        RoomReader.Frame frame = null;
         var peers = group.stream().filter(p -> active.containsKey(p.user))
                 .map(p -> new Peer(p.tab,p.name,p.cursor)).toList();
         for (Client c : group) {
@@ -86,12 +102,21 @@ public class LiveRooms {
                 var version = active.get(c.user);
                 if (version==null) throw new AccessDeniedException("Revoked");
                 if (version.revision()!=c.revision || !version.role().equals(c.role)) {
-                    var data = frame.content();
-                    var snap = data==null ? snapshot(board,c.user) :
-                            new RoomReader.Snapshot(data.revision(),version.role(),data.drawing(),data.background(),data.messages());
-                    c.stream.send(SseEmitter.event().name("state").id(Long.toString(snap.revision())).data(snap));
-                    c.revision=snap.revision();
-                    c.role=snap.role();
+                    var patch = c.latest;
+                    if (patch!=null && patch.revision()==version.revision()
+                            && c.revision+1==patch.revision() && c.role.equals(version.role())) {
+                        c.stream.send(SseEmitter.event().name("patch").id(Long.toString(patch.revision())).data(patch));
+                        c.revision=patch.revision();
+                    } else {
+                        if (frame==null) frame=reader.frame(board,-1);
+                        var member=frame.members().stream().filter(m -> m.user().equals(c.user))
+                                .findFirst().orElseThrow(() -> new AccessDeniedException("Revoked"));
+                        var data=frame.content();
+                        var snap=new RoomReader.Snapshot(data.revision(),member.role(),data.drawing(),data.background(),data.messages());
+                        c.stream.send(SseEmitter.event().name("state").id(Long.toString(snap.revision())).data(snap));
+                        c.revision=snap.revision();
+                        c.role=snap.role();
+                    }
                 }
                 c.stream.send(SseEmitter.event().name("presence").data(peers));
             } catch (AccessDeniedException | IllegalStateException denied) {

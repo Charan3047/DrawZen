@@ -239,7 +239,7 @@ export function startRoom(actions) {
     updateUnreadBadge();
   };
 
-  const stream = new EventSource(api + "/events?tab=" + tab);
+  const stream = new EventSource(api + "/events?delta=true&tab=" + tab);
 
   stream.onopen = () => actions.connection?.("connected");
 
@@ -247,6 +247,9 @@ export function startRoom(actions) {
   let lastSnapshot = 0;
   let peerList = "";
   let latest = -1;
+  let liveObjects = [];
+  let background;
+  let gap = false;
   let closed = false;
   let polling = false;
   function applyState(data) {
@@ -254,6 +257,9 @@ export function startRoom(actions) {
     actions.connection?.("connected");
     if (data.revision === latest && role === data.role) return;
     latest = data.revision;
+    gap = false;
+    liveObjects = JSON.parse(data.drawing);
+    background = data.background;
     if (role && role !== data.role) {
       const msg = `Your board role changed to ${data.role}.`;
       notice(msg);
@@ -261,7 +267,7 @@ export function startRoom(actions) {
     }
     role = data.role;
     actions.access(role !== "viewer", role);
-    actions.receive(data);
+    actions.receive({ ...data, objects: liveObjects });
 
     const msgs = data.messages || [];
     if (lastMessageCount >= 0 && msgs.length > lastMessageCount && !actions.isChatOpen?.()) {
@@ -277,15 +283,32 @@ export function startRoom(actions) {
     applyState(JSON.parse(event.data));
   });
 
+  // Maintain a server-only copy so an acknowledgement arriving mid-stroke
+  // cannot disturb the order of remote additions and removals.
+  stream.addEventListener("patch", event => {
+    const patch = JSON.parse(event.data);
+    if (closed || patch.revision <= latest) return;
+    if (patch.revision !== latest + 1) {
+      gap = true;
+      return;
+    }
+    const removed = new Set(patch.remove);
+    liveObjects = (removed.size ? liveObjects.filter(o => !removed.has(o.id)) : liveObjects)
+      .concat(patch.add);
+    latest = patch.revision;
+    lastFrame = Date.now();
+    actions.receive({ revision: latest, objects: liveObjects, background });
+  });
+
   // A proxy may keep an SSE connection open but buffer all its messages.
   const watchdog = setInterval(async () => {
-    if (closed || polling || Date.now() - lastFrame < 3000) return;
+    if (closed || polling || (!gap && Date.now() - lastFrame < 3000)) return;
     polling = true;
     const started = lastFrame;
     try {
       const snapshot = await request("/snapshot");
       if (!snapshot) return revoke();
-      if (started === lastFrame) {
+      if (started === lastFrame || gap) {
         lastSnapshot = Date.now();
         applyState(snapshot);
         if (el("presence")) el("presence").textContent = "Syncing periodically";
@@ -457,7 +480,7 @@ export function startRoom(actions) {
     notice("Checkpoint saved.");
   });
   el("refresh").onclick = run(versions);
-  versions().catch(() => {});
+  document.querySelector('[data-tab="history"]')?.addEventListener("click", run(versions));
 
   // Share dialog controls (owners only — #memberForm is rendered when th:if="${owner}").
   if (el("memberForm")) {
@@ -551,6 +574,9 @@ export function startRoom(actions) {
       notice("All invitation links cancelled.");
     });
 
-    members().catch(() => {});
+    const share = el("shareDialog");
+    new MutationObserver(() => {
+      if (share.dataset.open === "true") members().catch(err => notice(err.message));
+    }).observe(share, { attributes:true, attributeFilter:["data-open"] });
   }
 }

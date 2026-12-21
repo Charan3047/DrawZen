@@ -45,6 +45,8 @@ class CollaborationTest {
         shares.redeem(token,editor);
         shares.redeem(token,viewer);
         assertEquals(3,reader.frame(board,-1).members().size());
+        assertEquals("viewer",boards.workspace(board,viewer).role());
+        assertEquals(board,boards.workspace(board,owner).board().getId());
         assertNull(reader.frame(board,0).content());
         draws.apply(board,owner,"chat",chat("hello"));
         assertEquals("Hello",reader.frame(board,0).content().messages().get(0).text());

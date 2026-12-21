@@ -18,6 +18,13 @@ const room = byId("workspace");
 const stage = byId("stage");
 const canvas = byId("canvas");
 const ctx = canvas.getContext("2d");
+// Keep finished strokes on the base canvas while the pointer moves.
+const overlay = document.createElement("canvas");
+overlay.style.cssText = "position:absolute;inset:0;pointer-events:none;width:100%;height:100%";
+overlay.setAttribute("aria-hidden","true");
+canvas.after(overlay);
+const inkLayer = overlay.getContext("2d");
+let painted = null;
 
 let editable = room.dataset.editable === "true";
 let revision = Number(room.dataset.revision);
@@ -233,7 +240,7 @@ function flushPatchQueue() {
     return;
   }
   const remove = [...old].filter(id => !ids.has(id));
-  if (add.length || remove.length) send("/ops/patch", { add, remove });
+  if (add.length || remove.length) send("/ops/patch", { add, remove, compact: true });
   else {
     saved = state;
     changed();
@@ -268,6 +275,9 @@ function resizeCanvas() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(viewW * dpr);
   canvas.height = Math.round(viewH * dpr);
+  overlay.width = canvas.width;
+  overlay.height = canvas.height;
+  painted = null;
   canvas.style.width = `${viewW}px`;
   canvas.style.height = `${viewH}px`;
   render();
@@ -358,38 +368,28 @@ function syncStageBackground() {
 
 // --- Main render ---
 function render() {
-  syncStageBackground();
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, viewW, viewH);
-
-  ctx.save();
-  ctx.setTransform(cam.zoom * dpr, 0, 0, cam.zoom * dpr, cam.x * dpr, cam.y * dpr);
-
   const dark = isDark();
-  // Reuse the finished portion of the board until the gesture ends.
-  const preview = gesture?.preview;
-  const key = [canvas.width, canvas.height, cam.x, cam.y, cam.zoom, dark].join("/");
-  if (preview && gesture.layer && gesture.key === key) {
-    ctx.save();
-    ctx.resetTransform();
-    ctx.drawImage(gesture.layer, 0, 0);
-    ctx.restore();
-  } else {
-    for (const obj of state.objects) {
-      if (obj.id !== editingId) paintObject(ctx, obj, dark, images);
-    }
-    if (preview) {
-      const layer = document.createElement("canvas");
-      layer.width = canvas.width;
-      layer.height = canvas.height;
-      layer.getContext("2d").drawImage(canvas, 0, 0);
-      gesture.layer = layer;
-      gesture.key = key;
-    }
-  }
+  const key = [cam.x,cam.y,cam.zoom,dark,editingId,...selectedIds].join("/");
+  const scale = cam.zoom * dpr;
+  inkLayer.resetTransform();
+  inkLayer.clearRect(0,0,overlay.width,overlay.height);
   if (gesture?.preview) {
-    paintObject(ctx, gesture.preview, dark, images);
+    inkLayer.setTransform(scale,0,0,scale,cam.x*dpr,cam.y*dpr);
+    paintObject(inkLayer,gesture.preview,dark,images);
+  }
+  if (painted?.state === state && painted.key === key && gesture?.mode !== "marquee") {
+    updateEmptyHint();
+    return;
+  }
+  painted = gesture?.mode === "marquee" ? null : { state, key };
+  syncStageBackground();
+  ctx.resetTransform();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.setTransform(scale,0,0,scale,cam.x*dpr,cam.y*dpr);
+  for (const obj of state.objects) {
+    if (obj.id !== editingId) paintObject(ctx, obj, dark, images);
   }
 
   // Selection outlines & handles
@@ -523,7 +523,7 @@ function loadImages() {
     images.set(obj.src, null);
     img.onload = () => {
       images.set(obj.src, img);
-      if (gesture) gesture.layer = null;
+      painted = null;
       scheduleRender();
     };
     img.onerror = () => toast("An image could not be displayed.");
@@ -1578,6 +1578,7 @@ function insertImageFile(file) {
     const cached = new Image();
     cached.onload = () => {
       images.set(src, cached);
+      painted = null;
       scheduleRender();
     };
     cached.src = src;
@@ -1666,11 +1667,11 @@ function drain() {
   const snap = newest;
   newest = null;
   if (snap.revision <= revision) return;
-  if (saved.background === snap.background && JSON.stringify(saved.objects) === snap.drawing) {
+  if (snap.drawing && saved.background === snap.background && JSON.stringify(saved.objects) === snap.drawing) {
     revision = snap.revision;
     return;
   }
-  state = saved = { objects: JSON.parse(snap.drawing), background: snap.background };
+  state = saved = { objects: snap.objects, background: snap.background };
   revision = snap.revision;
   undo.length = redo.length = 0;
   selectedIds.clear();
@@ -1693,7 +1694,7 @@ async function send(path, fields) {
     }
     const base = pending.local;
     saved = base;
-    if (ack.drawing !== JSON.stringify(base.objects) || ack.background !== base.background) {
+    if (!ack.compact && (ack.drawing !== JSON.stringify(base.objects) || ack.background !== base.background)) {
       const server = { objects: JSON.parse(ack.drawing), background: ack.background };
       undo.length = redo.length = 0;
       if (state === base) state = server;

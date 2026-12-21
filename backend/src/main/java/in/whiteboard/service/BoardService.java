@@ -26,8 +26,20 @@ public class BoardService {
         this.entities = entities;
     }
 
+    // One projection or lookup needs no multi-statement transaction.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.SUPPORTS, readOnly = true)
     public List<MemberRepository.BoardRow> list(String accountId) {
         return members.listBoards(accountId);
+    }
+
+    public record Workspace(Board board, String role) {}
+
+    // One projection or lookup needs no multi-statement transaction.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.SUPPORTS, readOnly = true)
+    public Workspace workspace(String boardId, String accountId) {
+        return entities.createQuery("select new in.whiteboard.service.BoardService$Workspace(m.board,m.accessLevel) from Member m where m.id.boardId=:board and m.id.accountId=:user and m.accessLevel in ('owner','viewer','editor')", Workspace.class)
+                .setParameter("board",boardId).setParameter("user",accountId)
+                .getResultList().stream().findFirst().orElseThrow(MembershipService::denied);
     }
 
     public Board open(String boardId, String accountId) {

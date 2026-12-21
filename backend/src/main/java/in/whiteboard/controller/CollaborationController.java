@@ -53,19 +53,30 @@ public class CollaborationController {
 
     @GetMapping(value="/api/boards/{id}/events",produces=MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter events(@PathVariable String id,@RequestParam String tab,Principal p,HttpSession session,
+                      @RequestParam(defaultValue="false") boolean delta,
                       jakarta.servlet.http.HttpServletResponse response) {
         // Prevent reverse proxies (Render/nginx/Cloudflare) from buffering SSE frames.
         response.setHeader("X-Accel-Buffering","no");
         response.setHeader("Cache-Control","no-cache, no-transform");
-        return rooms.connect(id,accounts.profile(p.getName()),tab,session);
+        return rooms.connect(id,accounts.profile(p.getName()),tab,session,delta);
     }
     @PostMapping("/api/boards/{id}/cursor") @ResponseBody
     void cursor(@PathVariable String id,@RequestParam String tab,@RequestParam double x,@RequestParam double y,Principal p) {
         rooms.cursor(id,p.getName(),tab,x,y);
     }
     @PostMapping("/api/boards/{id}/ops/{type}") @ResponseBody
-    DrawingService.Result op(@PathVariable String id,@PathVariable String type,@RequestBody JsonNode body,Principal p) {
-        return drawing.apply(id,p.getName(),type,body);
+    Object op(@PathVariable String id,@PathVariable String type,@RequestBody JsonNode body,Principal p,
+              jakarta.servlet.http.HttpServletResponse response) {
+        long start=System.nanoTime();
+        var result = drawing.apply(id,p.getName(),type,body);
+        response.setHeader("Server-Timing","save;dur="+((System.nanoTime()-start)/1_000_000));
+        // The transactional service has committed. Never broadcast an uncommitted stroke.
+        if ("patch".equals(type) && !result.duplicate()) {
+            rooms.committed(id,result.revision(),body.get("add"),body.get("remove"));
+            if (body.path("compact").asBoolean(false) && body.path("base").asLong(-1)==result.revision()-1)
+                return Map.of("revision",result.revision(),"compact",true);
+        }
+        return result;
     }
     @GetMapping("/api/boards/{id}/versions") @ResponseBody
     List<DrawingService.Version> versions(@PathVariable String id,Principal p) {return drawing.versions(id,p.getName());}

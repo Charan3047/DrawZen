@@ -57,6 +57,8 @@ public class AccountService implements UserDetailsService {
     }
 
     @Override
+    // One projection or lookup needs no multi-statement transaction.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.SUPPORTS, readOnly = true)
     public UserDetails loadUserByUsername(String username) {
         Account account = accounts.findByUsername(normalize(username))
                 .orElseThrow(() -> new UsernameNotFoundException("Unknown account"));

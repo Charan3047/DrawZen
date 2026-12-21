@@ -55,8 +55,9 @@ public class WorkspaceController {
 
     @GetMapping("/boards/{id}")
     String board(@PathVariable String id, Principal user, Model model) {
-        model.addAttribute("board", boards.open(id, user.getName()));
-        String role = members.requireMember(id,user.getName());
+        var workspace = boards.workspace(id,user.getName());
+        model.addAttribute("board", workspace.board());
+        String role = workspace.role();
         model.addAttribute("editable", !"viewer".equals(role));
         model.addAttribute("owner","owner".equals(role));
         return "board";

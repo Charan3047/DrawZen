@@ -22,3 +22,9 @@ For a build without database tests, use mvn -f backend/pom.xml -DskipTests packa
 Open the same board with separate signed-in accounts. Switch from Pen to Shapes with the colour panel open. Select a rectangle and drag. Switch to Pen and pick a swatch. Draw several fast strokes while Saving is visible. Check the other browser without reloading, then reopen the board to confirm persistence. Test a third account on the same group invitation and check that a Viewer cannot write. Check chat and checkpoint restore.
 
 The app broadcasts completed gestures after saving. A delayed database or a large drawing can still increase latency. Concurrent full-board edits can produce a conflict. Export a PNG before reloading if the conflict banner appears.
+
+## Performance checks
+
+The board uses a separate preview canvas while drawing. The client requests delta=true on the event stream. A patch contains only the new revision, added objects and removed IDs. The server rechecks membership before delivery and sends a complete state after missed revisions, reconnects or role changes. A client requesting compact acknowledgements gets just the revision and compact flag on a new patch with a matching base. Retries and concurrent changes still return the authoritative board. History and sharing data load when opened.
+
+To diagnose a deployed save, open browser developer tools, choose Network, draw a short stroke and select the POST to ops/patch. In response headers, Server-Timing reports save;dur in milliseconds for the transactional service including commit. Compare it to the total request time. A large server time suggests checking database distance, row contention and board size. A much larger total indicates delays outside the save transaction. Test a blank board as well as an existing one. Do not share cookies, request bodies or database credentials.
