@@ -4,3 +4,5 @@ backend/target/
 .idea/
 *.iml
 .vscode/
+
+/SketchSync/
