@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -120,7 +121,7 @@ public class ExplainerService {
                 : List.of(
                         Map.of("type", "text", "text", context),
                         Map.of("type", "image_url", "image_url", Map.of("url", boardImage)));
-        String answer = complete(boardImage.isEmpty() ? model : visionModel, SYSTEM_PROMPT, content, 600);
+        String answer = complete(boardImage.isEmpty() ? model : visionModel, SYSTEM_PROMPT, content, 2048);
         return new Explanation(answer);
     }
 
@@ -133,7 +134,7 @@ public class ExplainerService {
         enforceRateLimit(userId);
 
         String prompt = json.createObjectNode().put("topic", topic).toString();
-        return topicResult(complete(model, WRITE_PROMPT, prompt, 900));
+        return topicResult(complete(model, WRITE_PROMPT, prompt, 3072));
     }
 
     private TopicResult topicResult(String output) {
@@ -267,21 +268,72 @@ public class ExplainerService {
                             "messages", List.of(
                                     Map.of("role", "system", "content", systemPrompt),
                                     Map.of("role", "user", "content", userContent)),
-                            "max_tokens", maxTokens,
+                              // Reasoning and the final answer share this budget.
+                              "reasoning", Map.of("effort", "minimal"),
+                              "max_tokens", maxTokens,
                             "temperature", 0.3))
                     .retrieve()
                     .body(JsonNode.class);
-            String answer = response == null ? "" : response.path("choices").path(0).path("message")
-                    .path("content").asText("").strip();
-            if (answer.isEmpty() || answer.length() > MAX_CONTEXT_LENGTH) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI provider returned an invalid response.");
-            }
-            return answer;
+            return readAnswer(response);
+        } catch (RestClientResponseException ex) {
+            throw providerError(ex.getStatusCode().value());
         } catch (ResourceAccessException ex) {
             throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "AI provider request timed out.");
         } catch (RestClientException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI provider request failed.");
         }
+    }
+
+    private String readAnswer(JsonNode response) {
+        if (response == null) throw providerError(502);
+        JsonNode choice = response.path("choices").path(0);
+        JsonNode error = response.hasNonNull("error") ? response.path("error") : choice.path("error");
+        if (!error.isMissingNode() && !error.isNull()) throw providerError(error.path("code").asInt(502));
+
+        String finish = choice.path("finish_reason").asText("");
+        JsonNode message = choice.path("message");
+        if ("content_filter".equals(finish) || !message.path("refusal").asText("").isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The AI declined this request. Try a different prompt.");
+        }
+        if ("length".equals(finish)) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "The model reached its token limit. Ask for a shorter answer or select fewer objects.");
+        }
+        if ("error".equals(finish)) throw providerError(502);
+
+        // Display only final text. Never substitute reasoning or tool calls.
+        JsonNode content = message.path("content");
+        StringBuilder text = new StringBuilder();
+        if (content.isTextual()) text.append(content.textValue());
+        if (content.isArray()) {
+            for (JsonNode part : content) {
+                if ("text".equals(part.path("type").asText()) && part.path("text").isTextual()) {
+                    text.append(part.path("text").textValue());
+                }
+            }
+        }
+        String answer = text.toString().strip();
+        if (answer.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "The model returned no final answer. Try a simpler prompt or check the configured model.");
+        }
+        if (answer.length() > MAX_CONTEXT_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI answer too long. Ask for a shorter answer.");
+        }
+        return answer;
+    }
+
+    private ResponseStatusException providerError(int code) {
+        // Provider messages can contain private request data.
+        String reason = switch (code) {
+            case 401 -> "OpenRouter rejected the API key. Check the server configuration.";
+            case 402 -> "Check OpenRouter credits and the API key spending limit.";
+            case 403 -> "OpenRouter blocked this request. Check the model and provider policy.";
+            case 400, 404, 422 -> "OpenRouter rejected the model or request. Check model availability and input support.";
+            case 429 -> "OpenRouter rate limit reached. Please try again later.";
+            default -> "OpenRouter could not complete this request. Please try again later.";
+        };
+        return new ResponseStatusException(HttpStatus.BAD_GATEWAY, reason);
     }
 
     private String boardImage(JsonNode request) {

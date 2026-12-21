@@ -30,6 +30,50 @@ class ExplainerServiceTest {
                 "choices", List.of(Map.of("message", Map.of("content", content)))));
     }
 
+    private String explainResponse(String body) throws Exception {
+        Board board = new Board("Test");
+        board.replaceDrawing("[]", "#ffffff");
+        when(boards.open(BOARD_ID, "user-id")).thenReturn(board);
+        server.expect(requestTo("https://openrouter.ai/api/v1/chat/completions"))
+                .andExpect(jsonPath("$.reasoning.effort").value("minimal"))
+                .andExpect(jsonPath("$.max_tokens").value(2048))
+                .andRespond(withSuccess(body, org.springframework.http.MediaType.APPLICATION_JSON));
+        return explainer.explain(BOARD_ID, "user-id", json.createObjectNode().put("scope", "board")).explanation();
+    }
+
+    @Test
+    void readsOnlyFinalTextParts() throws Exception {
+        assertEquals("Two steps", explainResponse("""
+                {"choices":[{"message":{"content":[{"type":"text","text":"Two "},
+                {"type":"reasoning","text":"private"},{"type":"text","text":"steps"}]}}]}
+                """));
+    }
+
+    @Test
+    void identifiesTokenExhaustion() {
+        var error = assertThrows(ResponseStatusException.class, () -> explainResponse("""
+                {"choices":[{"finish_reason":"length","message":{"content":null,"reasoning":"private"}}]}
+                """));
+        assertTrue(error.getReason().contains("token limit"));
+    }
+
+    @Test
+    void neverReturnsReasoningAsAnAnswer() {
+        var error = assertThrows(ResponseStatusException.class, () -> explainResponse("""
+                {"choices":[{"message":{"content":"","reasoning":"private"}}]}
+                """));
+        assertTrue(error.getReason().contains("no final answer"));
+    }
+
+    @Test
+    void explainsUpstreamErrorsWithoutEchoingPrivateMessages() {
+        var error = assertThrows(ResponseStatusException.class, () -> explainResponse("""
+                {"error":{"code":402,"message":"private"}}
+                """));
+        assertTrue(error.getReason().contains("credits"));
+        assertFalse(error.getReason().contains("private"));
+    }
+
     @BeforeEach
     void setUp() {
         boards = mock(BoardService.class);
