@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+  <title th:text="${title + ' | WhiteBoard'}">WhiteBoard</title>
+  <script>
+    /* Inline anti-flash theme initializer (runs before first paint). */
+    (function () {
+      try {
+        var saved = localStorage.getItem("wb-theme");
+        var theme = saved === "dark" || saved === "light"
+          ? saved
+          : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute("data-bs-theme", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-bs-theme", "light");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" th:href="@{/vendor/bootstrap.min.css}">
+  <link rel="stylesheet" th:href="@{/css/tokens.css}">
+  <link rel="stylesheet" th:href="@{/css/layout.css}">
+  <link rel="stylesheet" th:href="@{/css/components.css}">
+  <link rel="stylesheet" th:href="@{/css/pages.css}">
+  <script type="module" th:src="@{/js/theme.js}"></script>
+  <script type="module" th:src="@{/js/ui.js}"></script>
+</head>
+<body>
+
+<!-- Shared application top bar (Dashboard, Profile, Invite) -->
+<header th:fragment="nav" class="wb-topbar">
+  <a class="wb-skip-link" href="#main-content">Skip to content</a>
+  <nav class="wb-topbar-inner" aria-label="Primary navigation">
+    <a class="wb-brand" th:href="@{/dashboard}">
+      <span class="wb-brand-mark">
+        <svg th:replace="~{fragments/icons :: logo}"></svg>
+      </span>
+      <span>WhiteBoard</span>
+    </a>
+
+    <!-- Optional search slot injected on dashboard -->
+    <div th:if="${showSearch}" class="wb-input-wrap wb-search-wrap ms-2">
+      <span class="wb-input-icon-left">
+        <svg th:replace="~{fragments/icons :: search}"></svg>
+      </span>
+      <input id="boardSearch" class="wb-input wb-input-has-left" type="search"
+             placeholder="Search boards…" aria-label="Search boards" autocomplete="off">
+    </div>
+
+    <div class="wb-topbar-spacer"></div>
+
+    <div class="wb-topbar-actions">
+      <button type="button" class="wb-icon-btn" data-theme-toggle
+              aria-label="Switch theme" title="Switch theme">
+        <svg th:replace="~{fragments/icons :: sun}"></svg>
+        <svg th:replace="~{fragments/icons :: moon}"></svg>
+      </button>
+
+      <!-- Profile dropdown menu -->
+      <div class="wb-menu-anchor">
+        <button type="button" class="wb-icon-btn" data-menu-toggle
+                aria-haspopup="menu" aria-expanded="false"
+                aria-label="Account menu" title="Account menu">
+          <span class="wb-avatar" aria-hidden="true">
+            <svg th:replace="~{fragments/icons :: user}"></svg>
+          </span>
+        </button>
+        <div class="wb-menu" data-menu data-open="false" role="menu">
+          <a class="wb-menu-item" role="menuitem" th:href="@{/dashboard}">
+            <svg th:replace="~{fragments/icons :: grid}"></svg>
+            <span>My boards</span>
+          </a>
+          <a class="wb-menu-item" role="menuitem" th:href="@{/profile}">
+            <svg th:replace="~{fragments/icons :: user}"></svg>
+            <span>Profile</span>
+          </a>
+          <div class="wb-menu-divider" role="separator"></div>
+          <form method="post" th:action="@{/logout}">
+            <button type="submit" class="wb-menu-item wb-menu-item-danger" role="menuitem">
+              <svg th:replace="~{fragments/icons :: logout}"></svg>
+              <span>Sign out</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<!-- Reusable theme toggle button for auth/error pages -->
+<button th:fragment="themeToggle" type="button" class="wb-icon-btn wb-auth-theme-toggle"
+        data-theme-toggle aria-label="Switch theme" title="Switch theme">
+  <svg th:replace="~{fragments/icons :: sun}"></svg>
+  <svg th:replace="~{fragments/icons :: moon}"></svg>
+</button>
+
+</body>
+</html>

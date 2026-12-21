@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Access denied')}"></head>
+<body class="wb-dot-bg">
+  <button th:replace="~{layout :: themeToggle}"></button>
+
+  <main class="wb-auth-page" id="main-content">
+    <section class="wb-error-card" aria-labelledby="err-title">
+      <span class="wb-error-code">403 · Forbidden</span>
+      <h1 class="wb-error-title" id="err-title">You don't have access</h1>
+      <p class="wb-error-text">
+        This board or action is unavailable for your account. Ask the board owner for permission or return to your dashboard.
+      </p>
+      <div class="wb-error-actions">
+        <a class="wb-btn wb-btn-primary" th:href="@{/dashboard}">Go to dashboard</a>
+        <a class="wb-btn wb-btn-secondary" th:href="@{/login}">Sign in</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

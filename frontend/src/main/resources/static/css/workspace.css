@@ -1,0 +1,17 @@
+body { background: #f6f7fa; color: #202e35; }
+.brand { color: #154844; font-size: 1.35rem; font-weight: 750; text-decoration: none; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); overflow-wrap: anywhere; }
+.panel { padding: 1rem; background: white; border: 1px solid #ccd7da; border-radius: .65rem; }
+.narrow { max-width: 30rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .8rem; align-items: end; }
+label { display: inline-grid; gap: .25rem; }
+canvas { width: 100%; height: auto; display: block; margin: 1rem 0; border: 1px solid #77888a; touch-action: none; cursor: crosshair; }
+.list-group-item a { overflow-wrap: anywhere; }
+.auth { max-width: 28rem; margin: 8vh auto; padding: 1rem; }
+.auth form, .auth label { display: grid; gap: .65rem; margin-bottom: .75rem; }
+
+.drawing-area { position: relative; margin: 1rem 0; }
+.drawing-area canvas { margin: 0; }
+#cursors { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.peer { position: absolute; color: #234e83; background: white; border-left: 3px solid #177c75; font-size: .75rem; padding: 0 .3rem; }
+.message-list { max-height: 14rem; overflow-y: auto; overflow-wrap: anywhere; }

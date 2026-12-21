@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Create account')}"></head>
+<body class="wb-dot-bg">
+  <button th:replace="~{layout :: themeToggle}"></button>
+
+  <main class="wb-auth-page" id="main-content">
+    <section class="wb-auth-card" aria-labelledby="register-title">
+      <div class="wb-auth-head">
+        <a class="wb-brand" th:href="@{/login}">
+          <span class="wb-brand-mark">
+            <svg th:replace="~{fragments/icons :: logo}"></svg>
+          </span>
+          <span>WhiteBoard</span>
+        </a>
+        <h1 class="wb-auth-title" id="register-title">Create your account</h1>
+        <p class="wb-auth-subtitle">Start your first private collaborative whiteboard.</p>
+      </div>
+
+      <div class="wb-auth-alerts" th:if="${error}">
+        <div class="wb-alert wb-alert-error" role="alert">
+          <svg th:replace="~{fragments/icons :: alert}"></svg>
+          <span th:text="${error}"></span>
+        </div>
+      </div>
+
+      <form class="wb-auth-form" method="post" th:action="@{/register}">
+        <div class="wb-field">
+          <label class="wb-label" for="reg-username">Username</label>
+          <input id="reg-username" class="wb-input" name="username"
+                 th:value="${username}" autocomplete="username"
+                 maxlength="32" placeholder="e.g. asha_r" required>
+        </div>
+
+        <div class="wb-field">
+          <label class="wb-label" for="reg-name">Display name</label>
+          <input id="reg-name" class="wb-input" name="name"
+                 th:value="${name}" autocomplete="nickname"
+                 maxlength="28" placeholder="How collaborators see you" required>
+        </div>
+
+        <div class="wb-field">
+          <label class="wb-label" for="reg-password">
+            Password <span class="wb-label-hint">(min. 8 characters)</span>
+          </label>
+          <div class="wb-input-wrap">
+            <input id="reg-password" class="wb-input wb-input-has-right" name="password"
+                   type="password" autocomplete="new-password"
+                   minlength="8" placeholder="Create a password" required>
+            <button type="button" class="wb-icon-btn wb-input-action-right"
+                    data-password-toggle="reg-password"
+                    aria-label="Show password" aria-pressed="false">
+              <svg th:replace="~{fragments/icons :: eye}"></svg>
+              <svg th:replace="~{fragments/icons :: eye-off}"></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="wb-btn wb-btn-primary wb-btn-lg w-100 mt-1">Create account</button>
+      </form>
+
+      <div class="wb-auth-footer">
+        Already have an account?
+        <a th:href="@{/login}">Sign in</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

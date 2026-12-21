@@ -1,0 +1,483 @@
+/* ==========================================================================
+   WhiteBoard Reusable UI Components
+   Buttons, icon buttons, inputs, password fields, alerts, badges, cards,
+   dropdown menus, theme switch, and modals.
+   ========================================================================== */
+
+/* --- Buttons --- */
+.wb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--wb-radius-sm);
+  border: 1px solid transparent;
+  font-family: var(--wb-font-sans);
+  font-size: var(--wb-text-sm);
+  font-weight: 550;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--wb-transition),
+    border-color var(--wb-transition),
+    color var(--wb-transition),
+    transform var(--wb-transition),
+    box-shadow var(--wb-transition);
+}
+
+.wb-btn:hover {
+  text-decoration: none;
+}
+
+.wb-btn:active {
+  transform: translateY(1px);
+}
+
+.wb-btn-lg {
+  height: 42px;
+  padding: 0 18px;
+  font-size: var(--wb-text-sm);
+}
+
+.wb-btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: var(--wb-text-xs);
+}
+
+.wb-btn-primary {
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+}
+
+.wb-btn-primary:hover {
+  background: var(--wb-accent-hover);
+  color: var(--wb-on-accent);
+}
+
+.wb-btn-secondary {
+  background: var(--wb-surface);
+  border-color: var(--wb-border);
+  color: var(--wb-text);
+}
+
+.wb-btn-secondary:hover {
+  background: var(--wb-surface-subtle);
+  border-color: var(--wb-border-strong);
+  color: var(--wb-text);
+}
+
+.wb-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--wb-text-muted);
+}
+
+.wb-btn-ghost:hover {
+  background: var(--wb-surface-subtle);
+  color: var(--wb-text);
+}
+
+.wb-btn-danger {
+  background: var(--wb-danger-soft);
+  border-color: var(--wb-danger-border);
+  color: var(--wb-danger);
+}
+
+.wb-btn-danger:hover {
+  background: var(--wb-danger);
+  border-color: var(--wb-danger);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .wb-btn-danger:hover {
+  color: #1C1E24;
+}
+
+/* --- Icon-only buttons --- */
+.wb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--wb-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--wb-text-muted);
+  cursor: pointer;
+  transition: background-color var(--wb-transition),
+    border-color var(--wb-transition),
+    color var(--wb-transition);
+}
+
+.wb-icon-btn:hover {
+  background: var(--wb-surface-subtle);
+  color: var(--wb-text);
+}
+
+.wb-icon-btn-sm {
+  width: 32px;
+  height: 32px;
+}
+
+/* Theme toggle swaps sun / moon based on data-theme */
+.wb-theme-icon-sun {
+  display: none;
+}
+
+.wb-theme-icon-moon {
+  display: inline-block;
+}
+
+[data-theme="dark"] .wb-theme-icon-sun {
+  display: inline-block;
+}
+
+[data-theme="dark"] .wb-theme-icon-moon {
+  display: none;
+}
+
+/* --- Form fields --- */
+.wb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-label {
+  font-size: var(--wb-text-sm);
+  font-weight: 550;
+  color: var(--wb-text);
+}
+
+.wb-label-hint {
+  font-size: var(--wb-text-xs);
+  color: var(--wb-text-subtle);
+  font-weight: 400;
+}
+
+.wb-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--wb-radius-sm);
+  border: 1px solid var(--wb-border);
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  font-family: var(--wb-font-sans);
+  font-size: var(--wb-text-sm);
+  transition: border-color var(--wb-transition),
+    box-shadow var(--wb-transition),
+    background-color var(--wb-transition);
+}
+
+.wb-input::placeholder {
+  color: var(--wb-text-subtle);
+}
+
+.wb-input:hover {
+  border-color: var(--wb-border-strong);
+}
+
+.wb-input:focus {
+  outline: none;
+  border-color: var(--wb-accent);
+  box-shadow: var(--wb-focus-ring);
+}
+
+.wb-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.wb-input-wrap .wb-input-has-left {
+  padding-left: 38px;
+}
+
+.wb-input-wrap .wb-input-has-right {
+  padding-right: 40px;
+}
+
+.wb-input-icon-left {
+  position: absolute;
+  left: 12px;
+  color: var(--wb-text-subtle);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.wb-input-action-right {
+  position: absolute;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+}
+
+.wb-color-input {
+  width: 44px;
+  height: 40px;
+  padding: 3px;
+  border-radius: var(--wb-radius-sm);
+  border: 1px solid var(--wb-border);
+  background: var(--wb-surface);
+  cursor: pointer;
+}
+
+/* --- Alerts / Notices --- */
+.wb-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--wb-radius-sm);
+  border: 1px solid var(--wb-border);
+  font-size: var(--wb-text-sm);
+  line-height: 1.45;
+  background: var(--wb-surface-subtle);
+  color: var(--wb-text);
+}
+
+.wb-alert-error {
+  background: var(--wb-danger-soft);
+  border-color: var(--wb-danger-border);
+  color: var(--wb-danger);
+}
+
+.wb-alert-success {
+  background: var(--wb-success-soft);
+  border-color: var(--wb-success-border);
+  color: var(--wb-success);
+}
+
+.wb-alert-info {
+  background: var(--wb-info-soft);
+  border-color: var(--wb-info-border);
+  color: var(--wb-info);
+}
+
+/* --- Cards --- */
+.wb-card {
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-md);
+  box-shadow: var(--wb-shadow-soft);
+}
+
+/* --- Role Badges --- */
+.wb-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--wb-radius-pill);
+  font-size: var(--wb-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: capitalize;
+  border: 1px solid transparent;
+}
+
+.wb-badge-owner {
+  background: var(--wb-accent-soft);
+  color: var(--wb-accent-text);
+  border-color: color-mix(in srgb, var(--wb-accent) 24%, transparent);
+}
+
+.wb-badge-editor {
+  background: var(--wb-success-soft);
+  color: var(--wb-success);
+  border-color: var(--wb-success-border);
+}
+
+.wb-badge-viewer {
+  background: var(--wb-surface-subtle);
+  color: var(--wb-text-muted);
+  border-color: var(--wb-border);
+}
+
+/* --- Dropdown Menus --- */
+.wb-menu-anchor {
+  position: relative;
+}
+
+.wb-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--wb-z-dropdown);
+  min-width: 184px;
+  padding: 6px;
+  border-radius: var(--wb-radius-md);
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-shadow-floating);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  pointer-events: none;
+  transition: opacity var(--wb-transition), transform var(--wb-transition);
+}
+
+.wb-menu[data-open="true"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.wb-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  background: transparent;
+  color: var(--wb-text);
+  font-family: var(--wb-font-sans);
+  font-size: var(--wb-text-sm);
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--wb-transition), color var(--wb-transition);
+}
+
+.wb-menu-item:hover {
+  background: var(--wb-surface-subtle);
+  color: var(--wb-text);
+  text-decoration: none;
+}
+
+.wb-menu-item-danger {
+  color: var(--wb-danger);
+}
+
+.wb-menu-item-danger:hover {
+  background: var(--wb-danger-soft);
+  color: var(--wb-danger);
+}
+
+.wb-menu-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--wb-border);
+}
+
+/* --- Dialog / Modal --- */
+.wb-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--wb-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--wb-space-2);
+  background: rgba(15, 17, 23, 0.45);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--wb-transition);
+}
+
+.wb-dialog-backdrop[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.wb-dialog {
+  width: 100%;
+  max-width: 440px;
+  padding: var(--wb-space-3);
+  border-radius: var(--wb-radius-lg);
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-shadow-floating);
+  transform: translateY(8px) scale(0.98);
+  transition: transform var(--wb-transition);
+}
+
+.wb-dialog-backdrop[data-open="true"] .wb-dialog {
+  transform: translateY(0) scale(1);
+}
+
+.wb-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wb-space-2);
+  margin-bottom: var(--wb-space-2);
+}
+
+.wb-dialog-title {
+  margin: 0;
+  font-size: var(--wb-text-lg);
+  font-weight: 650;
+  color: var(--wb-text);
+}
+
+.wb-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--wb-space-1);
+  margin-top: var(--wb-space-3);
+}
+
+/* --- Filter pills --- */
+.wb-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-surface-subtle);
+  border: 1px solid var(--wb-border);
+}
+
+.wb-pill {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wb-text-muted);
+  font-family: var(--wb-font-sans);
+  font-size: var(--wb-text-xs);
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--wb-transition),
+    color var(--wb-transition),
+    box-shadow var(--wb-transition);
+}
+
+.wb-pill:hover {
+  color: var(--wb-text);
+}
+
+.wb-pill[aria-pressed="true"] {
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* --- Avatar circle --- */
+.wb-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--wb-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--wb-text-xs);
+  font-weight: 700;
+  background: var(--wb-accent-soft);
+  color: var(--wb-accent-text);
+  border: 1px solid color-mix(in srgb, var(--wb-accent) 20%, transparent);
+}

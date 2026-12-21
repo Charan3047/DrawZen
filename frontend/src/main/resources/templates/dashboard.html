@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('My boards')}"></head>
+<body>
+  <header th:replace="~{layout :: nav}" th:with="showSearch=${true}"></header>
+
+  <main class="wb-container" id="main-content">
+    <div class="wb-dash-header">
+      <div>
+        <h1 class="wb-page-title">My boards</h1>
+        <p class="wb-page-subtitle">Your private canvases and shared team spaces.</p>
+      </div>
+
+      <div class="wb-dash-toolbar">
+        <div class="wb-pills" role="group" aria-label="Filter boards">
+          <button type="button" class="wb-pill" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="wb-pill" data-filter="mine" aria-pressed="false">Mine</button>
+          <button type="button" class="wb-pill" data-filter="shared" aria-pressed="false">Shared with me</button>
+        </div>
+        <span id="boardCount" class="wb-board-count"
+              th:text="${boards.size() == 1 ? '1 board' : boards.size() + ' boards'}">0 boards</span>
+      </div>
+    </div>
+
+    <div class="wb-alert wb-alert-info mb-3" role="status" th:if="${notice}">
+      <svg th:replace="~{fragments/icons :: info}"></svg>
+      <span th:text="${notice}"></span>
+    </div>
+
+    <!-- Responsive board grid: "New board" card first -->
+    <section class="wb-board-grid" aria-label="Boards">
+      <button type="button" class="wb-new-board-card" data-dialog-open="newBoardDialog">
+        <span class="wb-new-board-plus" aria-hidden="true">
+          <svg th:replace="~{fragments/icons :: plus}"></svg>
+        </span>
+        <span class="wb-new-board-label">New board</span>
+        <span class="wb-new-board-hint">Start with a blank canvas</span>
+      </button>
+
+      <article th:each="row : ${boards}"
+               class="wb-board-card"
+               data-board-card
+               th:attr="data-title=${row.title}, data-role=${row.accessLevel}">
+        <a class="wb-board-thumb" th:href="@{/boards/{id}(id=${row.id})}"
+           th:attr="aria-label=${'Open ' + row.title}">
+          <svg th:replace="~{fragments/icons :: board-preview}"></svg>
+        </a>
+
+        <div class="wb-board-body">
+          <div class="wb-board-meta">
+            <h2 class="wb-board-title">
+              <a class="wb-board-title-link" th:href="@{/boards/{id}(id=${row.id})}"
+                 th:text="${row.title}">Untitled board</a>
+            </h2>
+            <div class="wb-board-card-footer">
+              <span class="wb-badge"
+                    th:classappend="${row.accessLevel == 'owner' ? ' wb-badge-owner' : (row.accessLevel == 'editor' ? ' wb-badge-editor' : ' wb-badge-viewer')}"
+                    th:text="${row.accessLevel}">Owner</span>
+            </div>
+          </div>
+
+          <!-- Three-dot menu -->
+          <div class="wb-menu-anchor">
+            <button type="button" class="wb-icon-btn wb-icon-btn-sm"
+                    data-menu-toggle aria-haspopup="menu" aria-expanded="false"
+                    th:attr="aria-label=${'Actions for ' + row.title}">
+              <svg th:replace="~{fragments/icons :: more}"></svg>
+            </button>
+            <div class="wb-menu" data-menu data-open="false" role="menu">
+              <a class="wb-menu-item" role="menuitem" th:href="@{/boards/{id}(id=${row.id})}">
+                <svg th:replace="~{fragments/icons :: open}"></svg>
+                <span>Open board</span>
+              </a>
+              <th:block th:if="${row.accessLevel == 'owner'}">
+                <div class="wb-menu-divider" role="separator"></div>
+                <form th:action="@{/boards/{id}/delete(id=${row.id})}" method="post"
+                      onsubmit="return confirm('Permanently delete this board?')">
+                  <button type="submit" class="wb-menu-item wb-menu-item-danger" role="menuitem">
+                    <svg th:replace="~{fragments/icons :: trash}"></svg>
+                    <span>Delete board</span>
+                  </button>
+                </form>
+              </th:block>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Empty state when account has no boards yet -->
+    <section class="wb-empty-state" th:if="${boards.isEmpty()}">
+      <div class="wb-empty-icon" aria-hidden="true">
+        <svg th:replace="~{fragments/icons :: logo}"></svg>
+      </div>
+      <h2 class="wb-empty-title">No boards yet</h2>
+      <p class="wb-empty-text">Create your first whiteboard to sketch ideas and invite collaborators.</p>
+      <button type="button" class="wb-btn wb-btn-primary" data-dialog-open="newBoardDialog">
+        <svg th:replace="~{fragments/icons :: plus}"></svg>
+        <span>Create your first board</span>
+      </button>
+    </section>
+
+    <!-- Empty state when search/filter matches nothing -->
+    <section class="wb-empty-state" id="filteredEmpty" hidden>
+      <div class="wb-empty-icon" aria-hidden="true">
+        <svg th:replace="~{fragments/icons :: search}"></svg>
+      </div>
+      <h2 class="wb-empty-title">No matching boards</h2>
+      <p class="wb-empty-text">Try a different search term or switch the filter back to All.</p>
+      <button type="button" class="wb-btn wb-btn-secondary" id="resetFiltersBtn">Clear filters</button>
+    </section>
+  </main>
+
+  <!-- Create Board Modal -->
+  <div class="wb-dialog-backdrop" id="newBoardDialog" data-open="false" aria-hidden="true"
+       role="dialog" aria-modal="true" aria-labelledby="newBoardTitle"
+       th:attr="data-auto-open=${notice != null and title != null ? 'true' : 'false'}">
+    <div class="wb-dialog">
+      <div class="wb-dialog-header">
+        <h2 class="wb-dialog-title" id="newBoardTitle">Create a new board</h2>
+        <button type="button" class="wb-icon-btn wb-icon-btn-sm"
+                data-dialog-close aria-label="Close dialog">
+          <svg th:replace="~{fragments/icons :: close}"></svg>
+        </button>
+      </div>
+
+      <form class="wb-auth-form" method="post" th:action="@{/boards}">
+        <div class="wb-field">
+          <label class="wb-label" for="new-board-title">Board title</label>
+          <input id="new-board-title" class="wb-input" name="title"
+                 th:value="${title}" maxlength="120" data-autofocus
+                 placeholder="e.g. Sprint architecture" required>
+        </div>
+
+        <div class="wb-field">
+          <label class="wb-label" for="new-board-bg">Canvas background</label>
+          <div class="d-flex align-items-center gap-2">
+            <input id="new-board-bg" class="wb-color-input" type="color"
+                   name="background" value="#ffffff">
+            <span class="wb-label-hint">You can change this anytime inside the board.</span>
+          </div>
+        </div>
+
+        <div class="wb-dialog-actions">
+          <button type="button" class="wb-btn wb-btn-secondary" data-dialog-close>Cancel</button>
+          <button type="submit" class="wb-btn wb-btn-primary">Create board</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" th:src="@{/js/dashboard.js}"></script>
+</body>
+</html>

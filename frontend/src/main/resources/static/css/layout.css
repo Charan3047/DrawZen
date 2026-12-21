@@ -1,0 +1,209 @@
+/* ==========================================================================
+   WhiteBoard Base Layout
+   Global element defaults, focus rings, reduced-motion, top navigation bar,
+   and shared page shell helpers.
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--wb-font-sans);
+  font-size: var(--wb-text-sm);
+  line-height: 1.5;
+  color: var(--wb-text);
+  background-color: var(--wb-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Soft dot-grid background for auth, dashboard, and canvas shells */
+.wb-dot-bg {
+  background-color: var(--wb-canvas-bg);
+  background-image: radial-gradient(var(--wb-canvas-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Accessible visible focus rings */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--wb-focus-ring);
+}
+
+a {
+  color: var(--wb-accent);
+  text-decoration: none;
+  transition: color var(--wb-transition);
+}
+
+a:hover {
+  color: var(--wb-accent-hover);
+  text-decoration: underline;
+}
+
+/* Skip link for keyboard navigation */
+.wb-skip-link {
+  position: fixed;
+  top: -100px;
+  left: var(--wb-space-2);
+  z-index: var(--wb-z-toast);
+  padding: var(--wb-space-1) var(--wb-space-2);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  border-radius: var(--wb-radius-sm);
+  font-weight: 600;
+  transition: top var(--wb-transition);
+}
+
+.wb-skip-link:focus {
+  top: var(--wb-space-2);
+  color: var(--wb-on-accent);
+  text-decoration: none;
+}
+
+/* Shared icon sizing */
+.wb-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.wb-icon-sm {
+  width: 16px;
+  height: 16px;
+}
+
+.wb-icon-lg {
+  width: 22px;
+  height: 22px;
+}
+
+/* --- App Top Bar (Dashboard, Profile, Invite) --- */
+.wb-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--wb-z-topbar);
+  height: var(--wb-topbar-h);
+  background: color-mix(in srgb, var(--wb-surface) 90%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--wb-border);
+}
+
+.wb-topbar-inner {
+  max-width: 1280px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--wb-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+}
+
+.wb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--wb-text);
+  font-size: var(--wb-text-md);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.wb-brand:hover {
+  color: var(--wb-text);
+  text-decoration: none;
+}
+
+.wb-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--wb-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  box-shadow: var(--wb-shadow-soft);
+}
+
+.wb-topbar-spacer {
+  flex: 1 1 auto;
+}
+
+.wb-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-1);
+}
+
+/* Page container */
+.wb-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--wb-space-4) var(--wb-space-3) var(--wb-space-6);
+}
+
+.wb-page-title {
+  margin: 0;
+  font-size: var(--wb-text-xl);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--wb-text);
+  overflow-wrap: anywhere;
+}
+
+.wb-page-subtitle {
+  margin: var(--wb-space-half) 0 0;
+  font-size: var(--wb-text-sm);
+  color: var(--wb-text-muted);
+}
+
+/* Utility visibility */
+.wb-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .wb-topbar-inner {
+    padding: 0 var(--wb-space-2);
+    gap: var(--wb-space-1);
+  }
+
+  .wb-container {
+    padding: var(--wb-space-3) var(--wb-space-2) var(--wb-space-5);
+  }
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
